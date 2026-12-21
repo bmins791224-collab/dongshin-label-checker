@@ -1,6 +1,6 @@
 /* 동신 라벨 혼입방지 스캐너 — 오프라인 서비스워커
    한 번 열면 아래 파일을 모두 캐시해서 와이파이가 끊겨도 100% 오프라인으로 실행됩니다. */
-const CACHE_NAME = "dongshin-label-checker-v3"; /* v3: 2026-12-21 GitHub Pages HTTPS 배포 (증빙 합본·카톡 공유·LOT 호기 자동 포함) */
+const CACHE_NAME = "dongshin-label-checker-v4"; /* v4: 2026-12-21 v3 UI (릴 번호 범위 체크·카톡 공유 수정) */
 const ASSETS = [
   "./",
   "./index.html",
@@ -14,13 +14,15 @@ const ASSETS = [
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS))
+      // cache: "reload" — GitHub Pages CDN 에 옛 index.html 이 남아 있어도 새 파일을 받아온다
+      .then((cache) => cache.addAll(ASSETS.map((u) => new Request(u, { cache: "reload" }))))
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
+    // 이전 캐시(v3 이하) 모두 삭제 후 즉시 이 페이지를 제어
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())

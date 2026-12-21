@@ -91,6 +91,18 @@ input{font-family:inherit;}
 .bi-cell .v{font-size:15.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;line-height:1.25;}
 .bi-meta{font-size:11px;font-weight:700;color:var(--muted);margin-top:4px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
+/* ---------- 릴 번호 범위 (선택) ---------- */
+.reel-range{display:flex;align-items:center;gap:6px;background:#0e1830;border:1.5px solid var(--line);border-radius:13px;padding:5px 8px;min-height:54px;}
+.reel-range.on{border-color:#0ea5e9;background:#0c1c34;box-shadow:0 0 0 2px rgba(56,189,248,.18);}
+.reel-range .rr-lbl{flex:none;font-size:12px;font-weight:900;color:var(--blue);line-height:1.15;}
+.reel-range .rr-lbl small{display:block;font-size:9.5px;font-weight:700;color:var(--muted);margin-top:2px;letter-spacing:-.2px;}
+.reel-range input{flex:1;width:0;min-width:0;height:46px;border-radius:10px;border:1.5px solid #334868;background:#0b1528;color:var(--text);font-size:20px;font-weight:900;text-align:center;outline:none;padding:0 4px;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;}
+.reel-range input::-webkit-outer-spin-button,.reel-range input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.reel-range input:focus{border-color:var(--blue);background:#0d1b33;}
+.reel-range input::placeholder{font-size:12px;font-weight:700;color:#6b82a6;}
+.reel-range.on input{border-color:#0ea5e9;}
+.reel-range .rr-tilde{flex:none;font-size:19px;font-weight:900;color:var(--muted);}
+
 .cam-btn{width:100%;min-height:74px;border-radius:16px;font-size:21px;font-weight:900;letter-spacing:-.3px;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 6px 0 rgba(0,0,0,.35);transition:transform .06s,filter .1s;flex:none;}
 .cam-btn:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.35);}
 .cam-btn.base{background:linear-gradient(135deg,#0369a1,#2563eb);}
@@ -251,12 +263,17 @@ input{font-family:inherit;}
 .smallbtn{width:100%;min-height:44px;border-radius:13px;font-size:14px;font-weight:800;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.28);color:#f1f5f9;}
 .smallbtn:active{background:rgba(255,255,255,.18);}
 .smallbtn:disabled{opacity:.42;}
+.sub-btns{display:grid;grid-template-columns:1.55fr 1fr;gap:8px;}
+.sub-btns .smallbtn{font-size:13px;height:auto;}
 
 /* 이력 사진 모달 — 합본 */
 .combo-mini{width:100%;max-height:190px;object-fit:contain;background:#020617;border-radius:10px;border:1px solid var(--line);display:block;cursor:zoom-in;}
 .hist-combo{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.hist-combo.three{grid-template-columns:1fr 1fr 1fr;}
+.hist-combo.three .photo-dl{font-size:11.5px;gap:2px;}
 .hist-combo .photo-dl{background:linear-gradient(135deg,#1d4ed8,#3b82f6);}
 .hist-combo .photo-dl.share{background:linear-gradient(135deg,#fee500,#facc15);color:#3b1e00;}
+.hist-combo .photo-dl.copy,.photo-dl.copy{background:#334155;}
 
 /* 합본 크게 보기 */
 .modal.combozoom{align-items:center;padding:10px;}
@@ -273,7 +290,7 @@ input{font-family:inherit;}
 <body>
 <div id="app">
   <header class="topbar">
-    <div class="brand"><span class="logo">✓</span><span>라벨 일치 검사</span><span class="ver">v2</span></div>
+    <div class="brand"><span class="logo">✓</span><span>라벨 일치 검사</span><span class="ver">v3</span></div>
     <div class="topbtns">
       <button id="btnHistory" class="tbtn">📥 이력(CSV)</button>
       <button id="btnSettings" class="tbtn">⚙ 설정</button>
@@ -303,6 +320,12 @@ input{font-family:inherit;}
       <button id="btnBaseClear" class="ghostbtn">기준 초기화</button>
     </div>
     <div class="baseinfo" id="baseInfo"></div>
+    <div class="reel-range" id="reelRangeBox">
+      <div class="rr-lbl">릴 번호 범위<small>선택 · 빈칸이면 미검사</small></div>
+      <input id="inReelMin" type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="시작" autocomplete="off" aria-label="릴 번호 시작">
+      <span class="rr-tilde">~</span>
+      <input id="inReelMax" type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="끝" autocomplete="off" aria-label="릴 번호 끝">
+    </div>
     <button id="btnCamBase" class="cam-btn base">📷 찍기 · ① 기준 라벨</button>
     <input id="inReaderBase" class="reader" type="text" placeholder="🔫 리더기로 ① 기준 라벨 스캔 후 Enter" autocomplete="off" enterkeyhint="done">
     <input type="file" id="fileBase" accept="image/*" capture="environment" hidden>
@@ -343,7 +366,10 @@ input{font-family:inherit;}
         <button id="btnComboSave" class="combo-btn save" disabled>📥 합본 저장</button>
         <button id="btnComboShare" class="combo-btn share" disabled>📤 카톡 공유</button>
       </div>
-      <button id="btnBothSave" class="smallbtn" disabled>↓ 2장 따로 저장 (BOX · 보빈)</button>
+      <div class="sub-btns">
+        <button id="btnBothSave" class="smallbtn" disabled>↓ 2장 따로 저장 (BOX · 보빈)</button>
+        <button id="btnCopyText" class="smallbtn" disabled>📋 문구 복사</button>
+      </div>
       <button id="btnNextCmp" class="huge-btn next">📷 다음 비교 라벨 찍기</button>
       <button id="btnAckNg" class="huge-btn ack">확인 완료</button>
       <button id="btnPinUnlock" class="ghostbig">🔒 관리자 PIN</button>
@@ -446,9 +472,10 @@ input{font-family:inherit;}
     </div>
     <div class="guide-note" id="photoFileNames"></div>
     <img id="comboHistPreview" class="combo-mini hidden" alt="증빙 합본 미리보기">
-    <div class="hist-combo">
+    <div class="hist-combo three">
       <button id="dlComboHist" class="photo-dl" disabled>📥 합본 저장</button>
       <button id="shareComboHist" class="photo-dl share" disabled>📤 카톡 공유</button>
+      <button id="copyComboHist" class="photo-dl copy">📋 문구 복사</button>
     </div>
     <div class="guide-note" id="comboHistNote">① + ② 사진에 OK/NG 도장을 합친 증빙 1장 (1080px JPEG)</div>
     <button id="photoDone" class="primary">닫기</button>
@@ -491,9 +518,10 @@ input{font-family:inherit;}
       <button id="comboZoomClose" class="x" aria-label="닫기">✕</button>
     </div>
     <div class="combo-zoom-scroll"><img id="comboZoomImg" class="combo-zoom-img" alt="증빙 합본 크게 보기"></div>
-    <div class="hist-combo">
+    <div class="hist-combo three">
       <button id="comboZoomSave" class="photo-dl">📥 합본 저장</button>
       <button id="comboZoomShare" class="photo-dl share">📤 카톡 공유</button>
+      <button id="comboZoomCopy" class="photo-dl copy">📋 문구 복사</button>
     </div>
   </div>
 </div>
@@ -518,6 +546,7 @@ const $ = (id) => document.getElementById(id);
 const LS_KEY = "dongshin_label_checker_v1";
 const DEFAULTS = {
   worker: "", press: "",
+  reelMin: "", reelMax: "",
   settings: { lot: true, qty: false, continuous: true, lock: true, sound: true, pin: "0000" },
   counts: { ok: 0, ng: 0 },
   history: [],
@@ -530,6 +559,8 @@ function loadState() {
   if (s && typeof s === "object") {
     if (typeof s.worker === "string") d.worker = s.worker;
     if (typeof s.press === "string") d.press = s.press;
+    if (s.reelMin != null) d.reelMin = String(s.reelMin).replace(/[^0-9]/g, "").slice(0, 4);
+    if (s.reelMax != null) d.reelMax = String(s.reelMax).replace(/[^0-9]/g, "").slice(0, 4);
     if (s.settings && typeof s.settings === "object") Object.assign(d.settings, s.settings);
     if (s.counts && typeof s.counts === "object") {
       d.counts.ok = Math.max(0, Number(s.counts.ok) || 0);
@@ -737,6 +768,43 @@ function qtyEqual(a, b) {
   if (!sa && !sb) return true;
   if (!sa || !sb) return false;
   return Number(sa) === Number(sb);
+}
+
+/* ---------------- 🔢 릴 번호 범위 (선택) — 예: 19 ~ 24 / 한 칸만 쓰면 단일 번호 ---------------- */
+function cleanReelNum(v) { return String(v == null ? "" : v).replace(/[^0-9]/g, "").slice(0, 4); }
+function reelRangeInfo() {
+  const a = cleanReelNum(state.reelMin), b = cleanReelNum(state.reelMax);
+  if (!a && !b) return null;
+  let lo = a !== "" ? Number(a) : NaN, hi = b !== "" ? Number(b) : NaN;
+  if (!isFinite(lo) && isFinite(hi)) lo = hi;
+  if (!isFinite(hi) && isFinite(lo)) hi = lo;
+  if (!isFinite(lo) || !isFinite(hi)) return null;
+  if (lo > hi) { const t = lo; lo = hi; hi = t; }
+  return { lo: lo, hi: hi, text: lo === hi ? String(lo) : lo + "~" + hi };
+}
+function reelNumber(v) {
+  const d = String(v == null ? "" : v).replace(/[^0-9]/g, "");
+  if (!d) return null;
+  const n = Number(d);
+  return isFinite(n) ? n : null;
+}
+function syncReelInputs() {
+  try {
+    $("inReelMin").value = cleanReelNum(state.reelMin);
+    $("inReelMax").value = cleanReelNum(state.reelMax);
+    $("reelRangeBox").classList.toggle("on", !!reelRangeInfo());
+  } catch (e) {}
+}
+function onReelInput() {
+  const a = cleanReelNum($("inReelMin").value), b = cleanReelNum($("inReelMax").value);
+  state.reelMin = a; state.reelMax = b;
+  if ($("inReelMin").value !== a) $("inReelMin").value = a;
+  if ($("inReelMax").value !== b) $("inReelMax").value = b;
+  saveState();
+  $("reelRangeBox").classList.toggle("on", !!reelRangeInfo());
+}
+function clearReelRangeStorage() {
+  state.reelMin = ""; state.reelMax = "";
 }
 
 /* ---------------- 소리 · 진동 (Web Audio) ---------------- */
@@ -1006,8 +1074,9 @@ function comboShareTitle(entry) {
 function comboShareText(entry) {
   const ok = entry.result === "OK";
   const w = String(entry.worker || "").trim() || "—", p = String(entry.press || "").trim() || "—";
+  const reel = entry.reelRange ? " · 릴 " + (entry.cmpBin || "—") + " (기준 " + entry.reelRange + ")" : "";
   return (ok ? "✅ 라벨 일치 OK" : "🚨 라벨 불일치 NG") +
-         " · 품번 " + (entry.baseItem || "—") + " · LOT " + (entry.baseLot || "—") +
+         " · 품번 " + (entry.baseItem || "—") + " · LOT " + (entry.baseLot || "—") + reel +
          (ok ? "" : (entry.note ? " · " + entry.note : "")) +
          "\n작업자 " + w + " · " + p + " · " + (entry.time || "");
 }
@@ -1025,9 +1094,13 @@ function drawComboCanvas(e, refImg, cmpImg) {
   const time = String(e.time || "");
 
   /* ---- 레이아웃 계산 ---- */
+  const reelRange = String(e.reelRange || "").trim();
   const stampY = 70, stampH = 148;
   const line2Y = stampY + stampH + 54;
-  const line3Y = line2Y + 58;
+  let cursorY = line2Y + 58;
+  const reelLineY = reelRange ? cursorY : 0;
+  if (reelRange) cursorY += 58;
+  const line3Y = cursorY;
   const line4Y = line3Y + 50;
   const headerH = ok ? line3Y + 54 : line4Y + 54;
   const BAR_H = 74, FOOT_H = 86;
@@ -1093,6 +1166,15 @@ function drawComboCanvas(e, refImg, cmpImg) {
   }
   let sx = Math.round((W - totalW) / 2);
   for (const [txt, col] of segs) { ctx.fillStyle = col; ctx.fillText(txt, sx, line2Y); sx += ctx.measureText(txt).width; }
+
+  // 릴 번호 범위(선택) — 예: 릴 0030 (기준 19~24)
+  if (reelRange) {
+    const lr = "릴 " + (e.cmpBin || "—") + " (기준 " + reelRange + ")";
+    fitCanvasFont(ctx, lr, innerW, 900, 44, 24);
+    ctx.textAlign = "center";
+    ctx.fillStyle = e.reelPass === false ? "#fca5a5" : "#86efac";
+    ctx.fillText(lr, W / 2, reelLineY);
+  }
 
   // 작업자 · 호기 · 시각
   const l3 = "작업자 " + worker + " · " + press + " · " + time;
@@ -1173,7 +1255,7 @@ function resetResultCombo() {
   th.classList.add("hidden"); th.removeAttribute("src");
   $("comboTitle").innerHTML = '🖼 증빙 합본 준비 중…<small>① BOX + ② 보빈 사진 → 1장 (1080px)</small>';
   $("comboInfo").textContent = "합본 이미지를 만드는 중입니다…";
-  setComboButtons(["btnComboSave", "btnComboShare", "btnBothSave"], true);
+  setComboButtons(["btnComboSave", "btnComboShare", "btnBothSave", "btnCopyText"], true);
 }
 async function prepareResultCombo(entry, refBlob, cmpBlob) {
   const mySeq = ++resultComboSeq;
@@ -1190,11 +1272,13 @@ async function prepareResultCombo(entry, refBlob, cmpBlob) {
     $("btnComboSave").disabled = false;
     $("btnComboShare").disabled = false;
     $("btnBothSave").disabled = !(refBlob || cmpBlob);
+    $("btnCopyText").disabled = false;
   } catch (err) {
     if (mySeq === resultComboSeq) {
       $("comboTitle").innerHTML = "⚠ 증빙 합본 생성 실패";
       $("comboInfo").textContent = "사진 보기에서 다시 시도해 주세요";
       $("btnBothSave").disabled = !(refBlob || cmpBlob);
+      $("btnCopyText").disabled = false;
     }
   }
 }
@@ -1246,26 +1330,47 @@ function saveCombo(which) {
 async function shareCombo(which) {
   const c = comboByTarget(which);
   if (!c || !c.blob) { toast("합본 이미지를 아직 준비하지 못했습니다", true); return; }
-  const entry = c.entry || {};
   let file = null;
   try { file = new File([c.blob], c.name, { type: "image/jpeg" }); } catch (e) { file = null; }
-  const title = comboShareTitle(entry), text = comboShareText(entry);
-  let canFileShare = false;
-  try {
-    canFileShare = !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
-  } catch (e) { canFileShare = false; }
-  if (canFileShare) {
-    try {
-      await navigator.share({ files: [file], title: title, text: text });
-      toast("📤 공유창을 열었습니다 — 카카오톡을 선택하세요");
-      return;
-    } catch (err) {
-      if (err && err.name === "AbortError") return;   // 사용자가 공유창을 닫음
-    }
+  // 공유창이 없는 기기(PC 등) → 바로 다운로드 + 안내
+  if (!navigator.share || !file) {
+    triggerDownload(c.blob, c.name);
+    toast("이 기기는 공유창이 없어요 → 갤러리에 저장했습니다. 카톡에서 사진으로 보내 주세요");
+    return;
   }
-  // 공유창 미지원 PC/브라우저 → 자동 다운로드 + 안내
-  triggerDownload(c.blob, c.name);
-  toast("공유창이 없는 기기예요 → 갤러리에 저장했습니다. 카톡에서 사진으로 보내 주세요");
+  // 이미지 파일 단독으로 공유 — 안드로이드 크롬·삼성인터넷에서 카카오톡 호환성이 가장 좋음
+  // (canShare 가 false 로 나와도 막지 않고 바로 share 를 시도한다)
+  try {
+    await navigator.share({ files: [file] });
+    toast("📤 공유창 열림 — 카카오톡 선택 (카톡이 없으면 📋 문구 복사 + 갤러리 사진 첨부)");
+    return;
+  } catch (err) {
+    if (err && err.name === "AbortError") return;   // 사용자가 공유창을 닫음
+    const nm = (err && err.name) ? err.name : "Error";
+    triggerDownload(c.blob, c.name);
+    toast("공유창 열기 실패(" + nm + ") → 갤러리에 저장했습니다. 카톡에서 사진으로 보내 주세요", true);
+  }
+}
+async function copyShareText(which) {
+  const c = comboByTarget(which), cx = ctxByTarget(which);
+  const entry = (c && c.entry) || (cx && cx.entry) || null;
+  if (!entry || !entry.time) { toast("복사할 문구가 아직 없습니다", true); return; }
+  const text = comboShareText(entry);
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); ok = true; }
+  } catch (e) { ok = false; }
+  if (!ok) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.top = "-1000px"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      ok = document.execCommand("copy");
+      ta.remove();
+    } catch (e) { ok = false; }
+  }
+  toast(ok ? "📋 문구를 복사했습니다 — 카톡에 붙여넣고 사진을 첨부하세요" : "문구 복사에 실패했습니다", !ok);
 }
 function saveBothPhotos(which) {
   const cx = ctxByTarget(which);
@@ -1366,12 +1471,15 @@ function handleRaw(kind, raw, source, photoFile) {
 
 function clearBase() {
   if (resultOpen) return;
+  const hadReel = !!reelRangeInfo();
   state.base = null;
   basePhotoBlob = null;
+  clearReelRangeStorage();
   saveState();
   renderBase();
+  syncReelInputs();
   setStatus("① 기준 라벨을 초기화했습니다 — ① 기준 라벨을 찍어 주세요", "");
-  toast("① 기준 라벨을 초기화했습니다");
+  toast(hadReel ? "① 기준 라벨·릴 번호 범위를 초기화했습니다" : "① 기준 라벨을 초기화했습니다");
   if (lastSource === "reader") focusReader("base");
 }
 
@@ -1382,6 +1490,15 @@ function judgeAndShow(cmp, source, photoFile) {
   const lotEq = lotEqual(base.lot, cmp.lot);
   const qtyEq = qtyEqual(base.qty, cmp.qty);
   const bothEmpty = (a, b) => !String(a || "").trim() && !String(b || "").trim();
+  // 🔢 릴 번호 범위(선택) — 비어 있으면 기존처럼 품번·LOT만 판정
+  const rr = reelRangeInfo();
+  const cmpReelNo = reelNumber(cmp.bin);
+  let reelEqual = false, reelReason = "";
+  if (rr) {
+    reelEqual = cmpReelNo != null && cmpReelNo >= rr.lo && cmpReelNo <= rr.hi;
+    if (cmpReelNo == null) reelReason = "릴 번호 없음 (기준 " + rr.text + ")";
+    else if (!reelEqual) reelReason = "릴 번호 범위 벗어남 (" + (cmp.bin || "—") + " · 기준 " + rr.text + ")";
+  }
   const rows = [
     { key: "item", label: "품번", liked: "item", judged: true, equal: itemEq, neutral: false,
       dispA: base.item_code || "—", dispB: cmp.item_code || "—" },
@@ -1392,9 +1509,11 @@ function judgeAndShow(cmp, source, photoFile) {
     { key: "box", label: "BOX(릴)", judged: false, equal: normLot(base.bin) === normLot(cmp.bin) && !!normLot(base.bin), neutral: false,
       dispA: base.bin || "—", dispB: cmp.bin || "—" }
   ];
+  if (rr) rows.push({ key: "reel", label: "릴 범위", judged: true, equal: reelEqual, neutral: false,
+    dispA: rr.text, dispB: cmp.bin || "—", reason: reelReason });
   const badRows = rows.filter(r => r.judged && !r.equal);
   const ok = badRows.length === 0;
-  const note = ok ? "일치" : badRows.map(r => r.label + " 다름").join(", ");
+  const note = ok ? "일치" : badRows.map(r => r.reason || (r.label + " 다름")).join(", ");
 
   const time = nowStr();
   const id = "h" + Date.now().toString(36) + "_" + Math.floor(Math.random() * 46656).toString(36);
@@ -1410,6 +1529,7 @@ function judgeAndShow(cmp, source, photoFile) {
     baseLot: base.lot || "", cmpLot: cmp.lot || "",
     baseQty: base.qty || "", cmpQty: cmp.qty || "",
     baseBin: base.bin || "", cmpBin: cmp.bin || "",
+    reelRange: rr ? rr.text : "", reelPass: rr ? reelEqual : null,
     note: note,
     hasPhotos: 0
   };
@@ -1427,7 +1547,7 @@ function judgeAndShow(cmp, source, photoFile) {
   else { playNgSound(); vibrate([200, 100, 200, 100, 300]); }
 
   pressAutoNow = !!entry.pressAuto;
-  showResult(ok, rows, badRows, note, time);
+  showResult(ok, rows, badRows, note, time, rr, cmp.bin || "");
   lastSource = source || lastSource;
 
   // 📸 라벨 사진 저장 — OK·NG 모두 증빙으로 자동 저장 (기준 BOX 사진 + 비교 보빈 사진)
@@ -1443,7 +1563,7 @@ function badgeHtml(r) {
   if (r.neutral) return '<span class="badge b-ref">없음</span>';
   return r.equal ? '<span class="badge b-ok">일치</span>' : '<span class="badge b-bad">다름</span>';
 }
-function showResult(ok, rows, badRows, note, time) {
+function showResult(ok, rows, badRows, note, time, rr, cmpBin) {
   resultOpen = true;
   resultOk = ok;
   resultSeq += 1;
@@ -1455,11 +1575,11 @@ function showResult(ok, rows, badRows, note, time) {
   $("resBanner").textContent = ok ? "✅ OK 일치!" : "🚨 NG 불일치! 혼입 주의";
   $("resSub").textContent = ok
     ? "기준 라벨과 비교 라벨이 일치합니다 — 다음 ② 비교 라벨을 바로 찍으세요"
-    : "다른 항목: " + badRows.map(r => r.label).join(", ") + " — 혼입 주의! 격리 후 확인하세요";
+    : badRows.map(r => r.reason || (r.label + " 다름")).join(" · ") + " — 혼입 주의! 격리 후 확인하세요";
 
   const chips = ok
     ? rows.filter(r => r.judged && !r.neutral).map(r => '<span class="chip good">' + esc(r.label) + ' 일치</span>').join("")
-    : badRows.map(r => '<span class="chip bad">' + esc(r.label) + ' 다름</span>').join("");
+    : badRows.map(r => '<span class="chip bad">' + esc(r.key === "reel" ? "릴 범위 벗어남" : r.label + " 다름") + '</span>').join("");
   $("resChips").innerHTML = chips;
 
   let html = '<div class="tr head"><div class="k">항목</div><div>기준</div><div>비교</div><div>결과</div></div>';
@@ -1476,6 +1596,7 @@ function showResult(ok, rows, badRows, note, time) {
   const w = String(state.worker || "").trim(), p = String(state.press || "").trim();
   $("resMeta").textContent = "시각 " + time.slice(11) + " · 작업자 " + (w || "—") + " · 호기 " + (p || "—") +
     (p && pressAutoNow ? "(LOT 자동)" : "") +
+    (rr ? " · 릴 " + (cmpBin || "—") + " (기준 " + rr.text + ")" : "") +
     " · OK " + state.counts.ok + "건 · NG " + state.counts.ng + "건";
 
   const showNextClose = ok || !resultLocked;
@@ -1497,10 +1618,12 @@ function closeResult() {
   const wasOk = resultOk;
   const cont = !!state.settings.continuous;
   if (!cont) {
-    // 1쌍 검사 모드 — 기준 라벨 자동 초기화
+    // 1쌍 검사 모드 — 기준 라벨·릴 범위 자동 초기화
     state.base = null;
+    clearReelRangeStorage();
     saveState();
     renderBase();
+    syncReelInputs();
     setStatus("① 기준 라벨을 초기화했습니다 — 다음 ① 기준 라벨을 찍어 주세요", "");
     if (lastSource === "reader") focusReader("base");
   } else {
@@ -1659,7 +1782,7 @@ function onReaderKey(ev, kind) {
 
 /* ---------------- 이력 · CSV ---------------- */
 function buildCsv() {
-  const head = ["시각", "작업자", "호기", "판정", "기준품번", "비교품번", "기준LOT", "비교LOT", "기준수량", "비교수량", "비고"];
+  const head = ["시각", "작업자", "호기", "판정", "기준품번", "비교품번", "기준LOT", "비교LOT", "기준수량", "비교수량", "릴범위", "릴번호", "비고"];
   const cell = (v) => {
     const s = String(v == null ? "" : v);
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -1667,7 +1790,7 @@ function buildCsv() {
   const lines = [head.map(cell).join(",")];
   for (const h of state.history) {
     lines.push([h.time, h.worker, h.press, h.result, h.baseItem, h.cmpItem, h.baseLot, h.cmpLot,
-                h.baseQty, h.cmpQty, h.note].map(cell).join(","));
+                h.baseQty, h.cmpQty, h.reelRange || "", h.reelRange ? (h.cmpBin || "") : "", h.note].map(cell).join(","));
   }
   return "\uFEFF" + lines.join("\r\n") + "\r\n";
 }
@@ -1701,6 +1824,7 @@ function renderHistory() {
       '<span class="hopen">›</span></div>' +
       '<div class="sub">기준 LOT ' + esc(r.baseLot || "—") + ' · 수량 ' + (r.baseQty ? esc(fmtNum(r.baseQty)) : "—") + '</div>' +
       '<div class="sub">비교 품번 ' + esc(r.cmpItem || "—") + ' · 비교 LOT ' + esc(r.cmpLot || "—") + ' · 수량 ' + (r.cmpQty ? esc(fmtNum(r.cmpQty)) : "—") + '</div>' +
+      (r.reelRange ? '<div class="sub">릴 ' + esc(r.cmpBin || "—") + ' (기준 ' + esc(r.reelRange) + ') · ' + (r.reelPass === false ? "범위 벗어남" : "범위 안") + '</div>' : '') +
       '<div class="sub">' + (r.worker ? "작업자 " + esc(r.worker) + " · " : "") + (r.press ? "호기 " + esc(r.press) + " · " : "") +
       '<span class="note">' + esc(r.note || (ok ? "일치" : "")) + '</span></div>' +
       '</div>';
@@ -1903,6 +2027,13 @@ $("dlCmp").addEventListener("click", () => downloadPhoto("cmp"));
 $("btnComboSave").addEventListener("click", () => saveCombo("result"));
 $("btnComboShare").addEventListener("click", () => shareCombo("result"));
 $("btnBothSave").addEventListener("click", () => saveBothPhotos("result"));
+$("btnCopyText").addEventListener("click", () => copyShareText("result"));
+$("copyComboHist").addEventListener("click", () => copyShareText("hist"));
+$("comboZoomCopy").addEventListener("click", () => copyShareText(comboZoomTarget || "result"));
+$("inReelMin").addEventListener("input", onReelInput);
+$("inReelMax").addEventListener("input", onReelInput);
+$("inReelMin").addEventListener("change", onReelInput);
+$("inReelMax").addEventListener("change", onReelInput);
 $("comboThumb").addEventListener("click", () => openComboZoom("result"));
 $("dlComboHist").addEventListener("click", () => saveCombo("hist"));
 $("shareComboHist").addEventListener("click", () => shareCombo("hist"));
@@ -1989,6 +2120,7 @@ $("inWorker").value = state.worker || "";
 $("inPress").value = state.press || "";
 renderCounters();
 renderBase();
+syncReelInputs();
 refreshInstallBanner();
 if (state.base) setStatus("② 비교 라벨(보빈·제품)을 계속 찍으세요 — 기준 고정 중", "ok");
 else setStatus("① 기준 라벨(BOX·작업지시서)을 먼저 찍어 주세요", "");
@@ -2000,6 +2132,7 @@ window.LC = { state: () => state, buildCsv: buildCsv, parseScan: parseScan, toRe
               normItem: normItem, normLot: normLot, handleRaw: handleRaw,
               idbGet: idbGet, idbClear: idbClear, PHOTO_DB_NAME: PHOTO_DB_NAME, PHOTO_STORE: PHOTO_STORE,
               pressFromLot: pressFromLot, comboFileName: comboFileName, drawComboCanvas: drawComboCanvas, COMBO_W: COMBO_W,
+              reelRangeInfo: reelRangeInfo, reelNumber: reelNumber, comboShareText: comboShareText, shareCombo: shareCombo,
               resultCombo: () => resultCombo, histCombo: () => histCombo };
 </script>
 </body>
