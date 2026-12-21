@@ -235,7 +235,7 @@ input,textarea{font-family:inherit;}
     <div class="brand">
       <span class="logo">🛠️</span>
       <span>수리보고서</span>
-      <span class="ver">v6</span>
+      <span class="ver">v7</span>
     </div>
     <div class="topbtns">
       <button type="button" id="installBtn" class="tbtn hidden">📲 설치</button>
@@ -1192,29 +1192,22 @@ function loadPhoto(data){
 
 var ROW_FS = 27, ROW_LH = 38, ROW_PADY = 15, ROW_MIN = 64, LW = 176;
 
-function renderDocPages(rec, mode){
-  var S = 1.25;
-  var W = 1240, H = 1754, M = 56, CW = W - 2 * M;
-  var BOTTOM = H - 104;
-  var pages = [];
-  var cv = null, ctx = null, y = 0;
+var MAX_CANVAS_H = 10000; /* iOS Safari 캔버스 높이 안전 상한(px) — 넘으면 배율을 자동 축소 */
 
-  function newPage(){
-    cv = document.createElement("canvas");
-    cv.width = Math.round(W * S);
-    cv.height = Math.round(H * S);
-    ctx = cv.getContext("2d");
-    ctx.setTransform(S, 0, 0, S, 0, 0);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, W, H);
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-    pages.push(cv);
-    y = M;
+function renderDocPages(rec, mode){
+  var W = 1240, A4H = 1754, M = 56, CW = W - 2 * M;
+  var FOOT_H = 104;              // 하단 꼬리말 영역 (선 H-78 · 글자 H-46)
+  var pages = [];                // v7: 사진이 많아도 항상 딱 1장(긴 세로형)
+  var cv = null, ctx = null, y = 0, H = A4H, S = 1.25;
+
+  /* 측정 전용 ctx — 글자 폭은 실제 글꼴로 재고, 그리기는 하지 않는다 */
+  function makeDryCtx(){
+    var mc = document.createElement("canvas").getContext("2d");
+    ["fillRect","strokeRect","clearRect","beginPath","moveTo","lineTo","arcTo","closePath","fill","stroke","arc","rect","clip","save","restore","translate","rotate","setLineDash","fillText","strokeText","drawImage"].forEach(function(k){ mc[k] = function(){}; });
+    return mc;
   }
-  function ensure(h){
-    if (y + h > BOTTOM && y > M + 1) newPage();
-  }
+  /* v7: 페이지 분할 없음 — 내용이 A4보다 길면 캔버스 세로 높이를 늘린다 */
+  function ensure(h){}
 
   /* ---- 표 한 줄 그리기 ---- */
   function drawRow(cells, h){
@@ -1515,19 +1508,11 @@ function renderDocPages(rec, mode){
         }
       }
 
-      if (y + headerH + bandH > BOTTOM && y > M + 1) newPage();
       var secTop = y;
       drawHeader(secTop, false);
       y += headerH;
 
       for (var r = 0; r < rows; r++){
-        if (y + bandH > BOTTOM && y > secTop + headerH){
-          drawPhotoFrame(secTop, y - (r > 0 ? gap : 0));
-          newPage();
-          secTop = y;
-          drawHeader(secTop, true);
-          y += headerH;
-        }
         drawSideRow("before", r);
         drawSideRow("after", r);
         y += bandH + (r < rows - 1 ? gap : 0);
@@ -1583,58 +1568,87 @@ function renderDocPages(rec, mode){
     y += h;
   }
 
-  /* ---- 1페이지 시작 ---- */
-  newPage();
+  /* ---- 전체 보고서를 한 장(긴 세로형)에 그린다 ---- */
+  function drawAll(dry){
+    ctx = dry ? makeDryCtx() : cv.getContext("2d");
+    if (!dry){
+      // 흰 배경은 실제 픽셀 크기 그대로 채운다(반올림 여분 픽셀까지 흰색 → JPEG 가장자리 검은 줄 방지)
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.setTransform(S, 0, 0, S, 0, 0);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+    }
+    y = M;
 
-  // 제목
-  setFont(ctx, 50, 900);
-  ctx.fillStyle = COL.title;
-  ctx.textAlign = "center";
-  ft(ctx, "설비 수리 전·후 보고서", W / 2, M + 44);
-  ctx.textAlign = "left";
-  y = M + 88;
+    // 제목
+    setFont(ctx, 50, 900);
+    ctx.fillStyle = COL.title;
+    ctx.textAlign = "center";
+    ft(ctx, "설비 수리 전·후 보고서", W / 2, M + 44);
+    ctx.textAlign = "left";
+    y = M + 88;
 
-  // 작성일 · 작성자
-  kv2Row("작성일", rec.date || "", "작성자", rec.author || "");
+    // 작성일 · 작성자
+    kv2Row("작성일", rec.date || "", "작성자", rec.author || "");
 
-  // 내부용 상세: 작성 시각 · 보고서 번호
-  if (mode === "detail"){
-    kv2Row("작성 시각", fmtDateTime(rec.createdAt, true), "보고서 번호", shortId(rec.id));
-  }
-
-  equipRow();
-  if (repairTypeOf(rec) === "vendor") vendorTable();
-  kvRow("고장 원인", rec.cause || "");
-  kvRow("수리 조치", rec.action || "");
-
-  return photoSection().then(function(){
-    kvRow("교체 부품", rec.parts || "");
-    testResultRow();
+    // 내부용 상세: 작성 시각 · 보고서 번호
     if (mode === "detail"){
-      kvRow("임시조치·메모", rec.memo || "");
+      kv2Row("작성 시각", fmtDateTime(rec.createdAt, true), "보고서 번호", shortId(rec.id));
     }
 
-    // 페이지 꼬리말
-    pages.forEach(function(c, i){
-      var x = c.getContext("2d");
-      x.setTransform(S, 0, 0, S, 0, 0);
-      x.strokeStyle = "#d7dee8"; x.lineWidth = 1.5;
-      x.beginPath(); x.moveTo(M, H - 78); x.lineTo(W - M, H - 78); x.stroke();
-      setFont(x, 21, 600);
-      x.fillStyle = "#64748b";
-      x.textAlign = "left"; x.textBaseline = "alphabetic";
+    equipRow();
+    if (repairTypeOf(rec) === "vendor") vendorTable();
+    kvRow("고장 원인", rec.cause || "");
+    kvRow("수리 조치", rec.action || "");
+
+    return photoSection().then(function(){
+      kvRow("교체 부품", rec.parts || "");
+      testResultRow();
+      if (mode === "detail"){
+        kvRow("임시조치·메모", rec.memo || "");
+      }
+      return y;
+    });
+  }
+
+  // 1차(측정): 페이지 분할 없이 내용이 끝나는 높이를 잰다
+  return drawAll(true).then(function(contentBottom){
+    // 사진이 1~2장이면 기존 A4 비율(1240×1754) 그대로, 넘치면 필요한 만큼만 세로로 늘린다
+    H = Math.max(A4H, Math.ceil(contentBottom + FOOT_H));
+    // iOS Safari 한계(maxHeight <= 10000px) 안에 들어오게 배율 자동 조정 (기본 1.25배)
+    S = Math.max(0.1, Math.min(1.25, MAX_CANVAS_H / H));
+
+    cv = document.createElement("canvas");
+    cv.width = Math.ceil(W * S);
+    cv.height = Math.ceil(H * S);
+
+    // 2차(그리기): 확정된 크기에 실제로 그린다
+    return drawAll(false).then(function(){
+      // 꼬리말 (항상 1 / 1)
+      ctx.setTransform(S, 0, 0, S, 0, 0);
+      ctx.strokeStyle = "#d7dee8"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(M, H - 78); ctx.lineTo(W - M, H - 78); ctx.stroke();
+      setFont(ctx, 21, 600);
+      ctx.fillStyle = "#64748b";
+      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
       var leftText = mode === "detail"
         ? ("내부용 상세 · " + shortId(rec.id) + " · 출력 " + fmtDateTime(new Date().toISOString()))
         : "㈜동신 · 설비 수리 전·후 보고서";
-      ft(x, leftText, M, H - 46);
-      x.textAlign = "right";
-      ft(x, (i + 1) + " / " + pages.length, W - M, H - 46);
-      x.textAlign = "left";
-    });
+      ft(ctx, leftText, M, H - 46);
+      var nb = Array.isArray(rec.before) ? rec.before.length : 0;
+      var na = Array.isArray(rec.after) ? rec.after.length : 0;
+      ctx.textAlign = "right";
+      ft(ctx, "전 " + nb + "장 · 후 " + na + "장 · 1 / 1", W - M, H - 46);
+      ctx.textAlign = "left";
 
-    return pages;
+      pages.push(cv);
+      return pages;
+    });
   });
 }
+
 
 function canvasBlob(canvas, type, q){
   return new Promise(function(res, rej){
@@ -1680,7 +1694,7 @@ function showDoc(rec, mode){
       currentDoc.pages.forEach(function(p, i){
         var im = document.createElement("img");
         im.className = "docpage";
-        im.alt = "보고서 " + (i + 1) + "페이지";
+        im.alt = "설비 수리 전·후 보고서";
         im.src = p.url;
         sc.appendChild(im);
       });
@@ -1754,9 +1768,7 @@ function shareDoc(){
     toast("이 브라우저는 공유(카톡·밴드)를 지원하지 않아요 · 이미지로 저장합니다", 3600);
     return saveImages();
   }
-  if (currentDoc.pages.length > 1){
-    toast("여러 장은 「보고서 이미지 저장」으로 모두 받을 수 있어요 · 첫 페이지를 공유합니다", 3000);
-  }
+  // v7: 사진이 많아도 보고서는 항상 1장 — 그 1장을 그대로 공유한다
   // navigator.share({ files: [file] }) 단독 호출 — 안드로이드 공유창에서 카톡·밴드 모두 선택 가능
   return navigator.share({ files: [file] }).then(function(){
     toast("공유 창을 열었어요 · 카톡·밴드 선택", 2600);
@@ -1827,20 +1839,44 @@ function copyBandText(){
   return Promise.resolve();
 }
 
+var printUrls = [];
 function printDoc(){
   if (!currentDoc) return Promise.resolve();
   var pa = $("#printArea");
   pa.innerHTML = "";
-  currentDoc.pages.forEach(function(p){
-    var im = document.createElement("img");
-    im.src = p.url;
-    pa.appendChild(im);
-  });
-  var imgs = Array.prototype.slice.call(pa.querySelectorAll("img"));
-  return Promise.all(imgs.map(function(im){
-    return (im.decode ? im.decode().catch(function(){}) : Promise.resolve());
-  })).then(function(){
-    window.print();
+  printUrls.forEach(function(u){ try { URL.revokeObjectURL(u); } catch(e){} });
+  printUrls = [];
+  // v7 보고서는 항상 1장의 긴 세로 이미지 — 인쇄(PDF)할 때는 A4 한 장 높이(1754) 단위로 잘라
+  // 종이에 자연스럽게 나누어 담는다. (A4 안에 들어오는 보고서는 그대로 1장으로 인쇄)
+  var src = currentDoc.pages[0].canvas;
+  var sliceH = Math.max(1, Math.round(1754 * src.width / 1240));
+  var slices = Math.max(1, Math.ceil(src.height / sliceH));
+  var parts = [];
+  for (var i = 0; i < slices; i++){
+    var c = document.createElement("canvas");
+    var sy = i * sliceH;
+    var sh = Math.min(sliceH, src.height - sy);
+    c.width = src.width;
+    c.height = sliceH; // 마지막 장도 A4 높이를 꽉 채워(남는 곳은 흰색) 페이지 높이가 일정하게
+    var g = c.getContext("2d");
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(src, 0, sy, src.width, sh, 0, 0, src.width, sh);
+    parts.push(c);
+  }
+  return Promise.all(parts.map(function(c){ return canvasBlob(c, "image/jpeg", 0.92); })).then(function(blobs){
+    blobs.forEach(function(b){
+      var url = URL.createObjectURL(b);
+      printUrls.push(url);
+      var im = document.createElement("img");
+      im.src = url;
+      pa.appendChild(im);
+    });
+    var imgs = Array.prototype.slice.call(pa.querySelectorAll("img"));
+    return Promise.all(imgs.map(function(im){
+      return (im.decode ? im.decode().catch(function(){}) : Promise.resolve());
+    })).then(function(){
+      window.print();
+    });
   });
 }
 
