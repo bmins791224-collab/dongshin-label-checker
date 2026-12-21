@@ -1,0 +1,2006 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="라벨검사">
+<meta name="format-detection" content="telephone=no">
+<title>동신 라벨 혼입방지 스캐너</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{
+  --bg:#0b1220; --bg2:#0f172a; --panel:#16213a; --panel2:#1b2946; --line:#2b3a55;
+  --text:#e8eefc; --muted:#93a4c3; --dim:#64748b;
+  --green:#22c55e; --green2:#4ade80; --red:#ef4444; --red2:#f87171;
+  --blue:#38bdf8; --blue2:#2563eb;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:"Pretendard","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR",system-ui,-apple-system,sans-serif;
+  -webkit-text-size-adjust:100%;}
+body{min-height:100dvh;overscroll-behavior:none;}
+button{font-family:inherit;cursor:pointer;border:none;color:inherit;background:none;padding:0;}
+input{font-family:inherit;}
+.hidden{display:none !important;}
+#app{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top,0px)) 10px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;}
+
+/* ---------- 상단 ---------- */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:40px;}
+.brand{display:flex;align-items:center;gap:7px;font-weight:900;font-size:17px;letter-spacing:-.3px;white-space:nowrap;}
+.brand .logo{width:27px;height:27px;border-radius:8px;background:linear-gradient(135deg,#0ea5e9,#2563eb);display:flex;align-items:center;justify-content:center;font-size:15px;flex:none;}
+.brand .ver{font-size:10.5px;font-weight:900;color:#7dd3fc;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.4);border-radius:6px;padding:2px 5px;letter-spacing:0;line-height:1;}
+.topbtns{display:flex;gap:6px;}
+.tbtn{height:37px;padding:0 10px;border-radius:11px;background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:800;white-space:nowrap;color:#dbe6fb;}
+.tbtn:active{background:var(--panel2);}
+
+/* ---------- OK / NG 초대형 카운터 ---------- */
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.cnt{border-radius:16px;padding:4px 10px 7px;display:flex;align-items:baseline;justify-content:center;gap:8px;border:2px solid;}
+.cnt.ok{border-color:#166534;background:linear-gradient(180deg,#0b2a1a,#0a1f16);}
+.cnt.ng{border-color:#7f1d1d;background:linear-gradient(180deg,#2c0f12,#1f0c10);}
+.cnt-lbl{font-size:15px;font-weight:900;letter-spacing:.5px;}
+.cnt.ok .cnt-lbl{color:var(--green2);}
+.cnt.ng .cnt-lbl{color:var(--red2);}
+.cnt-num{font-size:44px;font-weight:900;line-height:1.08;font-variant-numeric:tabular-nums;}
+.cnt.ok .cnt-num{color:#4ade80;}
+.cnt.ng .cnt-num{color:#f87171;}
+.cnt-unit{font-size:13px;font-weight:800;color:var(--muted);}
+
+/* ---------- 작업자 · 호기 ---------- */
+.who{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.who label{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 9px;height:42px;font-size:12.5px;font-weight:800;color:var(--muted);min-width:0;}
+.who input{flex:1;min-width:0;background:transparent;border:none;outline:none;color:var(--text);font-size:15px;font-weight:800;height:100%;padding:0;}
+.who input::placeholder{color:#5d7396;font-weight:600;font-size:13px;}
+
+/* ---------- 앱 설치 배너 ---------- */
+.installbanner{display:flex;align-items:center;gap:6px;background:linear-gradient(90deg,#1e3a8a,#155e75);border:1px solid #3b82f6;border-radius:12px;padding:5px 6px 5px 10px;font-size:12.5px;font-weight:800;min-height:38px;}
+.installbanner .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.installbanner .ibtn{height:28px;padding:0 10px;border-radius:9px;background:#fff;color:#0f172a;font-weight:900;font-size:12px;white-space:nowrap;flex:none;}
+.installbanner .x{width:26px;height:26px;border-radius:8px;color:#bfdbfe;font-size:13px;font-weight:900;flex:none;}
+
+/* ---------- 스캔 카드 ---------- */
+.card{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:9px 10px 11px;display:flex;flex-direction:column;gap:8px;transition:border-color .15s,box-shadow .15s;}
+.card.active{border-color:var(--blue);box-shadow:0 0 0 3px rgba(56,189,248,.18);}
+.card.cmp.active{border-color:var(--green);box-shadow:0 0 0 3px rgba(34,197,94,.18);}
+.card.flash{border-color:#fb923c !important;animation:flashcard .5s 2;}
+@keyframes flashcard{0%,100%{box-shadow:0 0 0 0 rgba(251,146,60,0);}50%{box-shadow:0 0 0 5px rgba(251,146,60,.75);}}
+.card-head{display:flex;align-items:center;gap:8px;}
+.stepnum{width:29px;height:29px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;background:#0c4a6e;color:#7dd3fc;flex:none;}
+.card.cmp .stepnum{background:#14532d;color:#86efac;}
+.card-title{font-size:16px;font-weight:900;line-height:1.15;flex:1;min-width:0;}
+.card-title small{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-top:1px;}
+.ghostbtn{height:34px;padding:0 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:12.5px;font-weight:800;color:#cbd5e1;white-space:nowrap;flex:none;}
+.ghostbtn:active{background:#26385c;}
+.modechip{font-size:11px;font-weight:900;padding:4px 8px;border-radius:999px;background:#14532d;color:#86efac;white-space:nowrap;flex:none;}
+.modechip.off{background:#3f3f46;color:#e4e4e7;}
+
+.baseinfo{border-radius:14px;background:#0e1830;border:1px solid var(--line);padding:8px 9px;min-height:88px;display:flex;flex-direction:column;justify-content:center;}
+.baseinfo .empty{text-align:center;color:var(--muted);font-size:13.5px;font-weight:800;border:2px dashed #334a6e;border-radius:10px;padding:13px 6px;line-height:1.45;}
+.bi-item{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:5px;}
+.bi-item .k{font-size:12px;font-weight:900;color:var(--blue);flex:none;}
+.bi-item .v{font-size:22px;font-weight:900;letter-spacing:.2px;font-variant-numeric:tabular-nums;word-break:break-all;text-align:right;line-height:1.15;}
+.bi-grid{display:grid;grid-template-columns:1.4fr 1fr .78fr;gap:6px;}
+.bi-cell{background:#132340;border-radius:10px;padding:4px 7px 5px;min-width:0;}
+.bi-cell .k{font-size:10.5px;font-weight:900;color:var(--muted);letter-spacing:.2px;}
+.bi-cell .v{font-size:15.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;line-height:1.25;}
+.bi-meta{font-size:11px;font-weight:700;color:var(--muted);margin-top:4px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+.cam-btn{width:100%;min-height:74px;border-radius:16px;font-size:21px;font-weight:900;letter-spacing:-.3px;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 6px 0 rgba(0,0,0,.35);transition:transform .06s,filter .1s;flex:none;}
+.cam-btn:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.35);}
+.cam-btn.base{background:linear-gradient(135deg,#0369a1,#2563eb);}
+.cam-btn.cmp{background:linear-gradient(135deg,#15803d,#22c55e);min-height:84px;font-size:23px;}
+.reader{width:100%;height:44px;border-radius:12px;border:1.5px dashed #3d557c;background:#0b1528;color:var(--text);font-size:14px;font-weight:800;padding:0 12px;outline:none;}
+.reader:focus{border-style:solid;border-color:var(--blue);background:#0d1b33;}
+.reader::placeholder{color:#6b82a6;font-weight:600;font-size:13px;}
+
+.status{display:flex;align-items:center;gap:8px;border-radius:12px;padding:8px 11px;font-size:13.5px;font-weight:800;background:#0f1b31;border:1px solid var(--line);color:#b6c6e3;min-height:42px;line-height:1.3;}
+.status .dot{width:9px;height:9px;border-radius:50%;background:#64748b;flex:none;}
+.status.ok{color:#86efac;border-color:#166534;background:#0a2318;}
+.status.ok .dot{background:#22c55e;}
+.status.err{color:#fca5a5;border-color:#7f1d1d;background:#26101a;}
+.status.err .dot{background:#ef4444;}
+.status.busy{color:#7dd3fc;border-color:#0c4a6e;background:#0a1c33;}
+.status.busy .dot{animation:blink .5s infinite alternate;}
+
+/* ---------- 결과 오버레이 (전체 화면 초대형) ---------- */
+.overlay{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;padding:calc(8px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px));overflow-y:auto;}
+.overlay.show{display:flex;}
+.overlay.ok{background:radial-gradient(120% 60% at 50% 0%,#14532d 0%,#052e16 55%,#031a0f 100%);}
+.overlay.ng{background:radial-gradient(120% 60% at 50% 0%,#7f1d1d 0%,#3b0a0a 55%,#1f0606 100%);}
+.res-inner{width:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px;flex:1;}
+.res-banner{border-radius:18px;padding:15px 6px;text-align:center;font-weight:900;letter-spacing:-1px;line-height:1.12;flex:none;}
+.overlay.ok .res-banner{background:linear-gradient(180deg,#16a34a,#15803d);color:#fff;font-size:40px;box-shadow:0 0 0 4px #4ade80,0 10px 36px rgba(34,197,94,.55);animation:pop .25s ease-out;}
+.overlay.ng .res-banner{background:linear-gradient(180deg,#dc2626,#b91c1c);color:#fff;font-size:29px;box-shadow:0 0 0 4px #f87171,0 10px 36px rgba(239,68,68,.6);animation:ngpulse .45s ease-in-out infinite alternate;}
+@keyframes pop{0%{transform:scale(.9);opacity:.4;}100%{transform:scale(1);opacity:1;}}
+@keyframes ngpulse{0%{transform:scale(1);filter:brightness(1);}100%{transform:scale(1.02);filter:brightness(1.18);}}
+.res-sub{text-align:center;font-size:14px;font-weight:800;color:#e2e8f0;padding:0 4px;line-height:1.3;}
+.overlay.ng .res-sub{color:#fecaca;}
+.res-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;}
+.chip{font-size:15px;font-weight:900;padding:6px 12px;border-radius:999px;border:1.5px solid;line-height:1.1;}
+.chip.good{background:#14532d;border-color:#4ade80;color:#bbf7d0;}
+.chip.bad{background:#7f1d1d;border-color:#f87171;color:#fff;box-shadow:0 0 14px rgba(248,113,113,.6);}
+.res-table{border-radius:16px;overflow:hidden;border:1.5px solid rgba(255,255,255,.16);background:rgba(0,0,0,.28);}
+.tr{display:grid;grid-template-columns:62px 1fr 1fr 52px;align-items:center;gap:4px;padding:8px 7px;border-bottom:1px solid rgba(255,255,255,.09);}
+.tr:last-child{border-bottom:none;}
+.tr.head{padding:5px 7px;font-size:11px;font-weight:800;color:#cbd5e1;background:rgba(255,255,255,.07);}
+.tr.head > div:nth-child(4){text-align:center;}
+.tr .k{font-size:12.5px;font-weight:900;color:#cbd5e1;line-height:1.15;}
+.tr .val{font-size:16px;font-weight:900;word-break:break-all;line-height:1.2;font-variant-numeric:tabular-nums;}
+.tr .val.ref{color:#cbd5e1;font-weight:700;}
+.tr.bad{background:rgba(220,38,38,.40);box-shadow:inset 4px 0 0 #f87171;}
+.tr.bad .val{color:#fff;text-shadow:0 0 10px rgba(248,113,113,.9);}
+.tr.bad .k{color:#fecaca;}
+.badge{display:block;font-size:11.5px;font-weight:900;border-radius:8px;padding:5px 0;text-align:center;line-height:1;white-space:nowrap;}
+.badge.b-ok{background:#15803d;color:#dcfce7;}
+.badge.b-bad{background:#dc2626;color:#fff;animation:blink .4s infinite alternate;}
+.badge.b-ref{background:rgba(255,255,255,.15);color:#cbd5e1;}
+@keyframes blink{0%{opacity:1;}100%{opacity:.55;}}
+.res-meta{text-align:center;font-size:12px;font-weight:700;color:#cbd5e1;line-height:1.35;}
+.res-actions{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:4px;}
+.huge-btn{width:100%;border-radius:16px;font-weight:900;font-size:21px;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 6px 0 rgba(0,0,0,.35);}
+.huge-btn:active{transform:translateY(2px);}
+.huge-btn.next{min-height:72px;background:linear-gradient(135deg,#15803d,#22c55e);}
+.overlay.ok .huge-btn.next{background:linear-gradient(135deg,#16a34a,#4ade80);color:#03210f;}
+.huge-btn.ack{min-height:70px;background:linear-gradient(135deg,#b91c1c,#ef4444);box-shadow:0 0 0 2px rgba(255,255,255,.28),0 6px 0 rgba(0,0,0,.35);}
+.ghostbig{width:100%;min-height:50px;border-radius:14px;font-size:16px;font-weight:800;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.28);color:#f1f5f9;}
+.ghostbig:active{background:rgba(255,255,255,.18);}
+
+/* ---------- 하단 시트 모달 ---------- */
+.modal{position:fixed;inset:0;z-index:80;background:rgba(2,6,14,.72);display:none;align-items:flex-end;justify-content:center;}
+.modal.show{display:flex;}
+.modal-card{width:100%;max-width:520px;max-height:90dvh;background:#111c33;border:1.5px solid #2f4263;border-radius:22px 22px 0 0;padding:12px 12px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;overflow-y:auto;}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.modal-head h2{margin:0;font-size:18px;font-weight:900;line-height:1.2;}
+.modal-head h2 .sub{font-size:12px;font-weight:700;color:var(--muted);margin-left:4px;}
+.modal-head .x{width:36px;height:36px;border-radius:10px;background:var(--panel2);font-size:15px;font-weight:900;flex:none;}
+
+/* 이력 */
+.hist-sum{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:800;color:var(--muted);}
+.hist-list{display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:42dvh;min-height:84px;}
+.hist-empty{text-align:center;color:var(--muted);font-size:14px;font-weight:700;padding:26px 6px;}
+.hitem{border-radius:12px;border:1px solid var(--line);background:#0e1830;padding:7px 9px;display:flex;flex-direction:column;gap:2px;flex:none;}
+.hitem.ng{border-color:#7f1d1d;background:#1e0d12;}
+.hrow1{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:900;flex-wrap:wrap;}
+.hres{font-size:11px;font-weight:900;border-radius:7px;padding:3px 6px;line-height:1;}
+.hres.ok{background:#15803d;color:#dcfce7;}
+.hres.ng{background:#dc2626;color:#fff;}
+.htime{color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums;font-weight:700;}
+.hitem .sub{font-size:11.5px;font-weight:600;color:var(--muted);word-break:break-all;line-height:1.4;}
+.hitem .note{color:#86efac;font-weight:800;}
+.hitem.ng .note{color:#fca5a5;}
+.modal-actions{display:grid;grid-template-columns:1.45fr 1fr;gap:8px;}
+.primary{min-height:50px;border-radius:14px;background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff;font-size:15.5px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;}
+.primary:active{filter:brightness(1.12);}
+.danger{min-height:50px;border-radius:14px;background:#3b0f14;border:1.5px solid #7f1d1d;color:#fca5a5;font-size:14.5px;font-weight:900;display:flex;align-items:center;justify-content:center;}
+.danger:active{background:#4c1219;}
+
+/* 설정 */
+.set-group{background:#0e1830;border:1px solid var(--line);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;}
+.set-title{font-size:12px;font-weight:900;color:var(--blue);margin-bottom:2px;letter-spacing:.2px;}
+.switch-row{display:flex;align-items:center;gap:9px;padding:7px 0;font-size:14.5px;font-weight:800;border-bottom:1px solid rgba(255,255,255,.06);}
+.switch-row:last-child{border-bottom:none;}
+.switch-row input[type=checkbox]{width:22px;height:22px;accent-color:#22c55e;flex:none;margin:0;}
+.switch-row .sw-main{flex:none;}
+.switch-row em{font-style:normal;font-size:11px;font-weight:600;color:var(--muted);margin-left:auto;text-align:right;line-height:1.3;max-width:58%;}
+.switch-row.locked{opacity:.9;}
+.pin-change{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;padding-top:6px;}
+.pin-change input{height:42px;border-radius:10px;border:1.5px solid #334868;background:#0b1528;color:var(--text);padding:0 6px;font-size:15px;font-weight:800;outline:none;text-align:center;letter-spacing:3px;min-width:0;}
+.pin-change input::placeholder{letter-spacing:0;font-size:12px;font-weight:600;color:#6b82a6;}
+.pin-change button{height:42px;padding:0 12px;border-radius:10px;background:#1d4ed8;font-size:13.5px;font-weight:900;color:#fff;}
+.setmsg{font-size:12px;font-weight:800;min-height:17px;color:#86efac;padding-top:4px;}
+.setmsg.err{color:#fca5a5;}
+.dangerbtn{height:42px;border-radius:11px;background:#3b0f14;border:1.5px solid #7f1d1d;color:#fca5a5;font-size:13.5px;font-weight:900;margin-top:4px;}
+
+/* PIN 패드 */
+.modal.pinwrap{align-items:center;padding:16px;}
+.modal-card.pin{max-width:340px;border-radius:22px;border-bottom:1.5px solid #2f4263;padding-bottom:14px;}
+.modal-card.pin h2{margin:0;font-size:17px;font-weight:900;text-align:center;}
+.pin-dots{display:flex;justify-content:center;gap:2px;padding:4px 0 0;font-size:30px;letter-spacing:10px;font-weight:900;color:#7dd3fc;min-height:44px;}
+.pin-err{text-align:center;font-size:13px;font-weight:800;color:#fca5a5;min-height:18px;}
+.pinpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.pinpad button{height:58px;border-radius:14px;background:#1b2946;border:1px solid #334868;font-size:23px;font-weight:900;color:#e8eefc;}
+.pinpad button:active{background:#26385c;}
+.pinpad button.fn{font-size:14.5px;}
+.pinpad button.okbtn{background:#15803d;border-color:#22c55e;}
+.shake{animation:shake .3s;}
+@keyframes shake{0%,100%{transform:translateX(0);}20%{transform:translateX(-8px);}40%{transform:translateX(8px);}60%{transform:translateX(-6px);}80%{transform:translateX(6px);}}
+
+/* 설치 안내 */
+.guide-block{background:#0e1830;border:1px solid var(--line);border-radius:14px;padding:10px 12px;}
+.guide-block h3{margin:0 0 6px;font-size:14.5px;font-weight:900;color:#7dd3fc;}
+.guide-block ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:700;line-height:1.45;color:#dbe6fb;}
+.guide-note{font-size:12px;font-weight:700;color:var(--muted);line-height:1.45;}
+
+/* 라벨 사진 저장 배지 · 사진 보기 */
+.photo-badge{align-self:center;font-size:13px;font-weight:900;border-radius:999px;padding:6px 14px;background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.32);color:#f1f5f9;text-align:center;}
+.overlay.ok .photo-badge{background:rgba(20,83,45,.65);border-color:#4ade80;color:#dcfce7;}
+.overlay.ng .photo-badge{background:rgba(127,29,29,.55);border-color:#fca5a5;color:#fee2e2;}
+.hitem.tap{cursor:pointer;}
+.hitem.tap:active{background:#17284a;}
+.hphotos{font-size:11px;font-weight:900;color:#7dd3fc;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.35);border-radius:7px;padding:2px 5px;white-space:nowrap;}
+.hopen{margin-left:auto;color:#7dd3fc;font-weight:900;font-size:16px;line-height:1;}
+.photo-card{background:#0e1830;border:1px solid var(--line);border-radius:14px;padding:6px 6px 8px;display:flex;flex-direction:column;gap:6px;min-width:0;}
+.photo-cap{font-size:12.5px;font-weight:900;color:#7dd3fc;text-align:center;}
+.photo-img{width:100%;height:260px;object-fit:contain;background:#020617;border-radius:10px;display:block;}
+.photo-empty{width:100%;height:260px;display:flex;align-items:center;justify-content:center;text-align:center;background:#020617;border-radius:10px;color:var(--muted);font-size:12.5px;font-weight:700;padding:8px;line-height:1.4;}
+.photo-dl{height:40px;border-radius:10px;background:#1d4ed8;color:#fff;font-size:12.5px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;}
+.photo-dl:disabled{background:#26344f;color:#6b82a6;}
+.photo-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+
+/* ---------- 🖼 증빙 합본 (OK/NG 도장 + 사진 2장 → 1장) ---------- */
+.combo-box{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.26);border:1.5px solid rgba(255,255,255,.2);border-radius:16px;padding:8px 10px;}
+.combo-thumb{height:172px;width:auto;max-width:42%;border-radius:10px;border:2px solid rgba(255,255,255,.35);background:#020617;object-fit:contain;display:block;flex:none;cursor:zoom-in;}
+.overlay.ok .combo-thumb{border-color:#4ade80;}
+.overlay.ng .combo-thumb{border-color:#f87171;}
+.combo-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;}
+.combo-title{font-size:15px;font-weight:900;color:#f8fafc;line-height:1.25;}
+.combo-title small{display:block;font-size:11.5px;font-weight:800;color:#cbd5e1;margin-top:2px;word-break:break-all;line-height:1.35;}
+.combo-info{font-size:11.5px;font-weight:700;color:#cbd5e1;line-height:1.4;}
+.combo-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.combo-btn{min-height:64px;border-radius:16px;font-size:19px;font-weight:900;color:#fff;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;box-shadow:0 6px 0 rgba(0,0,0,.35);}
+.combo-btn:active{transform:translateY(2px);}
+.combo-btn:disabled{opacity:.42;box-shadow:none;}
+.combo-btn.save{background:linear-gradient(135deg,#1d4ed8,#3b82f6);}
+.combo-btn.share{background:linear-gradient(135deg,#fee500,#facc15);color:#3b1e00;}
+.smallbtn{width:100%;min-height:44px;border-radius:13px;font-size:14px;font-weight:800;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.28);color:#f1f5f9;}
+.smallbtn:active{background:rgba(255,255,255,.18);}
+.smallbtn:disabled{opacity:.42;}
+
+/* 이력 사진 모달 — 합본 */
+.combo-mini{width:100%;max-height:190px;object-fit:contain;background:#020617;border-radius:10px;border:1px solid var(--line);display:block;cursor:zoom-in;}
+.hist-combo{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.hist-combo .photo-dl{background:linear-gradient(135deg,#1d4ed8,#3b82f6);}
+.hist-combo .photo-dl.share{background:linear-gradient(135deg,#fee500,#facc15);color:#3b1e00;}
+
+/* 합본 크게 보기 */
+.modal.combozoom{align-items:center;padding:10px;}
+.modal-card.combozoom-card{border-radius:20px;border-bottom:1.5px solid #2f4263;max-height:94dvh;}
+.combo-zoom-scroll{overflow:auto;border-radius:12px;background:#020617;border:1px solid var(--line);max-height:60dvh;-webkit-overflow-scrolling:touch;}
+.combo-zoom-img{display:block;width:100%;height:auto;}
+
+/* 토스트 */
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);max-width:92vw;background:#0b1220;border:1.5px solid #3b82f6;color:#e8eefc;padding:10px 14px;border-radius:14px;font-size:13.5px;font-weight:800;opacity:0;pointer-events:none;transition:.2s;z-index:130;box-shadow:0 10px 30px rgba(0,0,0,.55);text-align:center;}
+.toast.show{opacity:1;transform:translate(-50%,0);}
+.toast.err{border-color:#ef4444;background:#2b0b0d;color:#fecaca;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand"><span class="logo">✓</span><span>라벨 일치 검사</span><span class="ver">v2</span></div>
+    <div class="topbtns">
+      <button id="btnHistory" class="tbtn">📥 이력(CSV)</button>
+      <button id="btnSettings" class="tbtn">⚙ 설정</button>
+    </div>
+  </header>
+
+  <section class="counters">
+    <div class="cnt ok"><span class="cnt-lbl">OK</span><span class="cnt-num" id="cntOk">0</span><span class="cnt-unit">건</span></div>
+    <div class="cnt ng"><span class="cnt-lbl">NG</span><span class="cnt-num" id="cntNg">0</span><span class="cnt-unit">건</span></div>
+  </section>
+
+  <section class="who">
+    <label>작업자<input id="inWorker" type="text" maxlength="20" placeholder="선택 (기억됨)" autocomplete="off"></label>
+    <label>호기<input id="inPress" type="text" maxlength="12" placeholder="라벨 LOT 자동" autocomplete="off"></label>
+  </section>
+
+  <div id="installBanner" class="installbanner hidden">
+    <span class="grow">📲 앱으로 설치 — 홈 화면에 아이콘으로</span>
+    <button id="btnInstall" class="ibtn">설치 방법</button>
+    <button id="btnInstallX" class="x" aria-label="설치 배너 닫기">✕</button>
+  </div>
+
+  <section class="card base" id="cardBase">
+    <div class="card-head">
+      <div class="stepnum">①</div>
+      <div class="card-title">기준 라벨<small>BOX · 작업지시서</small></div>
+      <button id="btnBaseClear" class="ghostbtn">기준 초기화</button>
+    </div>
+    <div class="baseinfo" id="baseInfo"></div>
+    <button id="btnCamBase" class="cam-btn base">📷 찍기 · ① 기준 라벨</button>
+    <input id="inReaderBase" class="reader" type="text" placeholder="🔫 리더기로 ① 기준 라벨 스캔 후 Enter" autocomplete="off" enterkeyhint="done">
+    <input type="file" id="fileBase" accept="image/*" capture="environment" hidden>
+  </section>
+
+  <section class="card cmp" id="cardCmp">
+    <div class="card-head">
+      <div class="stepnum">②</div>
+      <div class="card-title">비교 라벨<small>보빈 · 제품</small></div>
+      <span id="modeChip" class="modechip">연속 검사 ON</span>
+    </div>
+    <button id="btnCamCmp" class="cam-btn cmp">📷 찍기 · ② 비교 라벨</button>
+    <input id="inReaderCmp" class="reader" type="text" placeholder="🔫 리더기로 ② 비교 라벨 스캔 후 Enter" autocomplete="off" enterkeyhint="done">
+    <input type="file" id="fileCmp" accept="image/*" capture="environment" hidden>
+  </section>
+
+  <div id="statusMsg" class="status"><span class="dot"></span><span id="statusText">① 기준 라벨(BOX·작업지시서)을 먼저 찍어 주세요</span></div>
+</div>
+
+<!-- ================= 결과 오버레이 ================= -->
+<div id="resultOverlay" class="overlay">
+  <div class="res-inner">
+    <div class="res-banner" id="resBanner">✅ OK 일치!</div>
+    <div class="res-sub" id="resSub"></div>
+    <div class="res-chips" id="resChips"></div>
+    <div class="res-table" id="resTable"></div>
+    <div class="res-meta" id="resMeta"></div>
+    <div class="photo-badge hidden" id="photoBadge">📸 라벨 사진 2장 저장됨</div>
+    <div class="combo-box" id="comboBox">
+      <img id="comboThumb" class="combo-thumb hidden" alt="증빙 합본 미리보기">
+      <div class="combo-side">
+        <div class="combo-title" id="comboTitle">🖼 증빙 합본 준비 중…<small>① BOX + ② 보빈 사진 → 1장 (1080px)</small></div>
+        <div class="combo-info" id="comboInfo">합본 이미지를 만드는 중입니다…</div>
+      </div>
+    </div>
+    <div class="res-actions">
+      <div class="combo-btns">
+        <button id="btnComboSave" class="combo-btn save" disabled>📥 합본 저장</button>
+        <button id="btnComboShare" class="combo-btn share" disabled>📤 카톡 공유</button>
+      </div>
+      <button id="btnBothSave" class="smallbtn" disabled>↓ 2장 따로 저장 (BOX · 보빈)</button>
+      <button id="btnNextCmp" class="huge-btn next">📷 다음 비교 라벨 찍기</button>
+      <button id="btnAckNg" class="huge-btn ack">확인 완료</button>
+      <button id="btnPinUnlock" class="ghostbig">🔒 관리자 PIN</button>
+      <button id="btnCloseRes" class="ghostbig">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 이력 모달 ================= -->
+<div id="historyModal" class="modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>📋 검사 이력<span class="sub" id="histCount">0건</span></h2>
+      <button id="histClose" class="x" aria-label="닫기">✕</button>
+    </div>
+    <div class="hist-sum"><span id="histSum">OK 0건 · NG 0건</span><span>최신순</span></div>
+    <div class="hist-list" id="histList"></div>
+    <div class="modal-actions">
+      <button id="btnCsv" class="primary">📥 엑셀(CSV) 내려받기</button>
+      <button id="btnHistClear" class="danger">이력 초기화</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 설정 모달 ================= -->
+<div id="settingsModal" class="modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>⚙ 설정</h2>
+      <button id="setClose" class="x" aria-label="닫기">✕</button>
+    </div>
+    <div class="set-group">
+      <div class="set-title">비교 항목</div>
+      <label class="switch-row locked"><input type="checkbox" checked disabled><span class="sw-main">품번</span><em>필수 — 끌 수 없음</em></label>
+      <label class="switch-row"><input type="checkbox" id="setLot"><span class="sw-main">LOT</span><em>기본 ON</em></label>
+      <label class="switch-row"><input type="checkbox" id="setQty"><span class="sw-main">수량</span><em>기본 OFF — BOX와 보빈은 수량이 다를 수 있음</em></label>
+    </div>
+    <div class="set-group">
+      <div class="set-title">검사 방식</div>
+      <label class="switch-row"><input type="checkbox" id="setCont"><span class="sw-main">연속 검사 모드</span><em>① 기준 라벨 1번 고정 → ② 비교 라벨만 계속 찍기</em></label>
+    </div>
+    <div class="set-group">
+      <div class="set-title">NG 안전장치</div>
+      <label class="switch-row"><input type="checkbox" id="setLock"><span class="sw-main">관리자 확인 잠금</span><em>NG 시 '확인 완료' 또는 PIN 전까지 다음 스캔 잠금</em></label>
+      <label class="switch-row"><input type="checkbox" id="setSound"><span class="sw-main">소리 · 진동</span><em>OK 띵동! · NG 삐-삐-삐-!</em></label>
+    </div>
+    <div class="set-group">
+      <div class="set-title">관리자 PIN (기본 0000)</div>
+      <div class="pin-change">
+        <input id="setPinCur" type="password" inputmode="numeric" maxlength="4" placeholder="현재 PIN" autocomplete="off">
+        <input id="setPinNew" type="password" inputmode="numeric" maxlength="4" placeholder="새 PIN 4자리" autocomplete="off">
+        <button id="btnPinChange">변경</button>
+      </div>
+      <div id="setPinMsg" class="setmsg"></div>
+    </div>
+    <div class="set-group">
+      <div class="set-title">카운트</div>
+      <button id="btnCntReset" class="dangerbtn">OK / NG 카운트 초기화 (관리자 PIN)</button>
+    </div>
+    <button id="btnSetDone" class="primary">완료</button>
+  </div>
+</div>
+
+<!-- ================= PIN 패드 ================= -->
+<div id="pinModal" class="modal pinwrap">
+  <div class="modal-card pin" id="pinCard">
+    <h2 id="pinTitle">🔒 관리자 PIN</h2>
+    <div class="pin-dots" id="pinDots">○○○○</div>
+    <div class="pin-err" id="pinErr"></div>
+    <div class="pinpad" id="pinPad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="del" class="fn">지우기</button><button data-k="0">0</button><button data-k="cancel" class="fn">취소</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 라벨 사진 보기 ================= -->
+<div id="photoModal" class="modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>📸 라벨 사진<span class="sub" id="photoResTag"></span></h2>
+      <button id="photoClose" class="x" aria-label="닫기">✕</button>
+    </div>
+    <div class="hist-sum"><span id="photoMeta" style="white-space:normal;line-height:1.4"></span></div>
+    <div class="photo-pair">
+      <div class="photo-card">
+        <div class="photo-cap">① BOX 라벨 (기준)</div>
+        <img id="imgRef" class="photo-img hidden" alt="① BOX 라벨 사진">
+        <div id="emptyRef" class="photo-empty hidden">저장된 사진이 없습니다<br>(리더기 스캔)</div>
+        <button id="dlRef" class="photo-dl">⬇ BOX 사진 저장</button>
+      </div>
+      <div class="photo-card">
+        <div class="photo-cap">② 보빈 라벨 (비교)</div>
+        <img id="imgCmp" class="photo-img hidden" alt="② 보빈 라벨 사진">
+        <div id="emptyCmp" class="photo-empty hidden">저장된 사진이 없습니다<br>(리더기 스캔)</div>
+        <button id="dlCmp" class="photo-dl">⬇ 보빈 사진 저장</button>
+      </div>
+    </div>
+    <div class="guide-note" id="photoFileNames"></div>
+    <img id="comboHistPreview" class="combo-mini hidden" alt="증빙 합본 미리보기">
+    <div class="hist-combo">
+      <button id="dlComboHist" class="photo-dl" disabled>📥 합본 저장</button>
+      <button id="shareComboHist" class="photo-dl share" disabled>📤 카톡 공유</button>
+    </div>
+    <div class="guide-note" id="comboHistNote">① + ② 사진에 OK/NG 도장을 합친 증빙 1장 (1080px JPEG)</div>
+    <button id="photoDone" class="primary">닫기</button>
+  </div>
+</div>
+
+<!-- ================= 설치 안내 ================= -->
+<div id="installGuideModal" class="modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>📲 핸드폰에 앱으로 설치</h2>
+      <button id="btnGuideClose" class="x" aria-label="닫기">✕</button>
+    </div>
+    <div class="guide-block">
+      <h3>① 갤럭시 · 안드로이드 (크롬 / 삼성인터넷)</h3>
+      <ol>
+        <li>크롬(또는 삼성인터넷)으로 이 주소를 엽니다.</li>
+        <li>주소창 오른쪽 <b>⋮</b> (삼성인터넷은 <b>☰</b>) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누릅니다.</li>
+        <li>홈 화면의 <b>라벨검사</b> 아이콘을 눌러 실행합니다.</li>
+      </ol>
+    </div>
+    <div class="guide-block">
+      <h3>② 아이폰 (사파리)</h3>
+      <ol>
+        <li>사파리로 이 주소를 엽니다.</li>
+        <li>아래 <b>공유(⬆)</b> 버튼 → <b>홈 화면에 추가</b>를 누릅니다.</li>
+        <li>오른쪽 위 <b>추가</b> → 홈 화면의 <b>라벨검사</b> 아이콘으로 실행합니다.</li>
+      </ol>
+    </div>
+    <div class="guide-note">※ 한 번 열면 와이파이가 끊겨도 오프라인으로 바로 열립니다.<br>※ HTTPS 주소(또는 localhost)로 열면 위 '설치' 버튼이 자동으로 <b>지금 설치</b>로 바뀝니다. 사내 와이파이 주소(http://…)로 열면 브라우저 메뉴의 <b>홈 화면에 추가</b>를 눌러 주세요.</div>
+    <button id="btnGuideOk" class="primary">확인</button>
+  </div>
+</div>
+
+<!-- ================= 증빙 합본 크게 보기 ================= -->
+<div id="comboModal" class="modal combozoom">
+  <div class="modal-card combozoom-card">
+    <div class="modal-head">
+      <h2>🖼 증빙 합본 미리보기<span class="sub" id="comboZoomSub"></span></h2>
+      <button id="comboZoomClose" class="x" aria-label="닫기">✕</button>
+    </div>
+    <div class="combo-zoom-scroll"><img id="comboZoomImg" class="combo-zoom-img" alt="증빙 합본 크게 보기"></div>
+    <div class="hist-combo">
+      <button id="comboZoomSave" class="photo-dl">📥 합본 저장</button>
+      <button id="comboZoomShare" class="photo-dl share">📤 카톡 공유</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="zxing.min.js"></script>
+<script src="jsQR.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   동신 라벨 혼입방지 스캐너 — 완전 단독 실행 (설치 ZERO · 서버 ZERO)
+   · ① 기준 라벨(BOX·작업지시서) → ② 비교 라벨(보빈·제품) 품번·LOT 일치 판정
+   · 핸드폰 카메라(input capture) + USB/블루투스 바코드 리더기(Enter) 둘 다 지원
+   · 실제 몰렉스 PDF417 99자 + ANSI MH10.8.2 + (1P)/(Q)/(1T) + 일반 코드 파싱
+   · 이력 localStorage 저장 + UTF-8 BOM CSV 내려받기
+   · PWA: manifest + sw.js(오프라인 캐시) + beforeinstallprompt 설치 배너
+   ============================================================ */
+const $ = (id) => document.getElementById(id);
+
+/* ---------------- 저장 상태 ---------------- */
+const LS_KEY = "dongshin_label_checker_v1";
+const DEFAULTS = {
+  worker: "", press: "",
+  settings: { lot: true, qty: false, continuous: true, lock: true, sound: true, pin: "0000" },
+  counts: { ok: 0, ng: 0 },
+  history: [],
+  base: null
+};
+function loadState() {
+  const d = JSON.parse(JSON.stringify(DEFAULTS));
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(LS_KEY) || "null"); } catch (e) {}
+  if (s && typeof s === "object") {
+    if (typeof s.worker === "string") d.worker = s.worker;
+    if (typeof s.press === "string") d.press = s.press;
+    if (s.settings && typeof s.settings === "object") Object.assign(d.settings, s.settings);
+    if (s.counts && typeof s.counts === "object") {
+      d.counts.ok = Math.max(0, Number(s.counts.ok) || 0);
+      d.counts.ng = Math.max(0, Number(s.counts.ng) || 0);
+    }
+    if (Array.isArray(s.history)) d.history = s.history.filter(h => h && typeof h === "object");
+    if (s.base && typeof s.base === "object" && s.base.raw) d.base = s.base;
+  }
+  if (!/^\d{4}$/.test(String(d.settings.pin))) d.settings.pin = "0000";
+  return d;
+}
+let state = loadState();
+function saveState() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
+
+/* 실행 중 상태 */
+let resultOpen = false, resultLocked = false, resultOk = true;
+let lastSource = "cam", camBusy = false;
+let pinBuf = "", pinPurpose = null, pinCb = null;
+let toastTimer = null;
+let basePhotoBlob = null;   // ① 기준 라벨 사진(JPEG 압축) — 연속 검사 동안 고정
+let resultSeq = 0;          // 비동기 사진 저장이 현재 결과 화면에만 배지를 쓰도록
+let photoUrls = [], photoCurrentId = null;
+let resultCombo = null, resultComboSeq = 0, resultPhotoCtx = null; // 🖼 증빙 합본(결과 화면)
+let histCombo = null, histComboSeq = 0, histPhotoCtx = null;       // 🖼 증빙 합본(이력 사진 모달)
+let comboZoomTarget = null;                                         // 합본 크게 보기 대상("result" | "hist")
+let pressAutoNow = false;                                           // 현재 판정의 호기가 LOT에서 자동 추출되었는지
+
+/* ---------------- 공통 유틸 ---------------- */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+function nowStr(d) {
+  d = d || new Date();
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " +
+         pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+}
+function fmtNum(v) {
+  const s = String(v == null ? "" : v).replace(/,/g, "").trim();
+  if (!s) return "";
+  const n = Number(s);
+  return isFinite(n) ? n.toLocaleString("en-US") : s;
+}
+function fmtDate(v) {
+  const s = String(v || "").replace(/[^0-9]/g, "");
+  if (s.length !== 8) return String(v || "");
+  return s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8);
+}
+function toast(msg, err) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast show" + (err ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = "toast" + (err ? " err" : ""); }, err ? 3600 : 2200);
+}
+function hideToast() {
+  clearTimeout(toastTimer);
+  try { $("toast").className = "toast"; } catch (e) {}
+}
+function setStatus(text, kind) {
+  $("statusText").textContent = text;
+  $("statusMsg").className = "status" + (kind ? " " + kind : "");
+}
+
+/* ---------------- 🔫 몰렉스 스캔 파서 (MES 와 같은 검증 완료 규칙 · 순수 JS) ----------------
+   실제 몰렉스 PDF417 (2026-12-21) — Molex Supplier Labeling Policy Appendix D · 고정 99자
+   MX2D | 1P+품번(10) | Q+수량(12) | S+Traceability(12) | 13Q+BOX번호(4) | B+Batch(10)
+        | 12D+제조일(YYYYMMDD 8) | 4L+원산지(20) | MLX+체크섬(3)
+   예: MX2D1P0357470410Q000000005000S  26C2124E1D13Q0014B26C2124E1D12D202612214L         South KoreaMLX001
+   → 품번 0357470410 · 수량 5000 · LOT(Batch) 26C2124E1D · BOX번호 0014 · 제조일 20261221.
+   ANSI MH10.8.2([)>RS06GS1P… GS … RS EOT)처럼 제어문자 GS(\x1d)·RS(\x1e)·EOT(\x04)로 필드가 나뉜 라벨도
+   토큰별 데이터식별자(1P·Q·13Q·B·12D·1T·4L·9D)로 읽는다. */
+function parseMolexPdf417(raw) {
+  let body = String(raw == null ? "" : raw);
+  let ansi = false;
+  if (body.indexOf("[)>") === 0) { body = body.replace(/^\[\)>[\u001e\u001d]?\d{0,2}[\u001d\u001e]?/, ""); ansi = true; }
+  const hasCtl = /[\u001d\u001e\u0004]/.test(body);
+  const bare = body.replace(/[\u0000-\u001f]+/g, "").trim();
+  const isMx = /^MX2D/i.test(bare);
+  if (!isMx && !hasCtl && !ansi) return null;
+  const num = v => String(v || "").replace(/,/g, "").replace(/^0+(?=\d)/, "");
+  let item_code = "", qty = "", lot = "", bin = "", date = "", po = "", country = "", date_code = "";
+  if (isMx) {
+    // 고정 위치(Appendix D) — 제어문자가 섞여도 되도록 제어문자를 뺀 bare 에서 잘라 읽는다
+    const cut = (a, b) => bare.slice(a, b).trim();
+    if (bare.slice(4, 6).toUpperCase() === "1P") item_code = cut(6, 16);
+    if (bare.slice(16, 17).toUpperCase() === "Q") qty = num(cut(17, 29));
+    if (bare.slice(29, 30).toUpperCase() === "S") po = cut(30, 42);
+    if (bare.slice(42, 45).toUpperCase() === "13Q") bin = cut(45, 49);
+    else if (bare.slice(42, 45).toUpperCase() === "1T") lot = cut(45, 55);
+    if (bare.slice(49, 50).toUpperCase() === "B") lot = cut(50, 60) || lot;
+    if (bare.slice(60, 63).toUpperCase() === "12D") date = cut(63, 71);
+    if (bare.slice(71, 73).toUpperCase() === "4L") country = cut(73, 93);
+    // 위치가 어긋난 변형 라벨은 다음 식별자 앞에서 끊어 다시 읽는다
+    if (!item_code) { const m = bare.match(/1P\s*([0-9A-Za-z\-]{4,16}?)(?=Q\d)/i); if (m) item_code = m[1]; }
+    if (!qty) { const m = bare.match(/Q\s*([\d,]{1,12}?)(?=S|13Q|1T|B)/i); if (m) qty = num(m[1]); }
+    if (!po) { const m = bare.match(/S\s*([0-9A-Z]{4,12}?)(?=13Q|1T|B)/i); if (m) po = m[1]; }
+    if (!bin) { const m = bare.match(/13Q\s*([0-9]{1,6})/i); if (m) bin = m[1]; }
+    if (!lot) { const m = bare.match(/1T\s*([0-9A-Za-z\-]{3,12}?)(?=12D|B|4L)/i); if (m) lot = m[1]; }
+    if (!lot) { const m = bare.match(/B\s*([0-9A-Za-z\-]{2,10}?)(?=12D|4L)/i); if (m) lot = m[1]; }
+    if (!date) { const m = bare.match(/12D\s*(\d{8})/i); if (m) date = m[1]; }
+    if (!country) { const m = bare.match(/4L\s*(.{1,20}?)MLX/i); if (m) country = m[1].trim(); }
+  }
+  if (!item_code && hasCtl) {
+    const toks = body.split(/[\u001d\u001e\u0004\r\n]+/).map(x => x.trim()).filter(Boolean);
+    for (const tk of toks) {
+      let m;
+      if (!item_code && (m = tk.match(/^\(?\s*1P\s*\)?\s*(?:PART\s*NUMBER|품번)?\s*[:：]?\s*([0-9A-Za-z][0-9A-Za-z\-]{2,})/i))) item_code = m[1];
+      else if (!qty && (m = tk.match(/^\(?\s*Q\s*\)?\s*(?:QUANTITY|수량)?\s*[:：]?\s*([\d,]+)/i))) qty = num(m[1]);
+      else if (!lot && (m = tk.match(/^\(?\s*1T\s*\)?\s*(?:LOT(?:\s*NO\.?)?)?\s*[:：]?\s*([0-9A-Za-z][0-9A-Za-z\-]{3,})/i))) lot = m[1];
+      else if (!bin && (m = tk.match(/^\(?\s*13Q\s*\)?\s*[:：]?\s*([0-9]{1,6})/i))) bin = m[1];
+      else if (!date && (m = tk.match(/^\(?\s*12D\s*\)?\s*(?:DATE|제조년월일)?\s*[:：]?\s*(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{8})/i))) date = m[1];
+      else if (!po && (m = tk.match(/^S\s*[:：]?\s*([0-9A-Za-z\-]{4,})$/))) po = m[1];
+      else if (!country && (m = tk.match(/^4L\s*[:：]?\s*(.+)$/i))) country = m[1].trim();
+      else if (!date_code && (m = tk.match(/^9D\s*[:：]?\s*(\d{4})/i))) date_code = m[1];
+      else if ((m = tk.match(/^\(?\s*B\s*\)?\s*(?:REEL|BOX|제품)?\s*(?:REEL|BOX|NO\.?|번호)?\s*[:：]?\s*([0-9A-Za-z\-]{1,10})(?:\s|$)/i))) {
+        if (/^\d{1,6}$/.test(m[1])) { if (!bin) bin = m[1]; }
+        else if (!lot) lot = m[1];
+      }
+    }
+  }
+  if (!item_code && !lot && !qty) return null;
+  return { type: "molex", item_code: item_code, qty: qty, date: date, lot: lot, bin: bin,
+           po: po, country: country, date_code: date_code, source: "pdf417" };
+}
+
+function parseScan(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  // 0) 실제 몰렉스 PDF417(MX2D… 고정 99자) · ANSI MH10.8.2(GS·RS·EOT 제어문자)
+  const pdf = parseMolexPdf417(s);
+  if (pdf) return pdf;
+  const one = (pat) => { const m = s.match(pat); return m ? m[1].trim() : ""; };
+  const itemCode = one(/\(\s*1P\s*\)\s*(?:PART\s*NUMBER|품번)?\s*[:：]?\s*([0-9A-Za-z][0-9A-Za-z\-]{2,})/i)
+                || one(/(?:^|\s)1P\s*[:：]?\s*([0-9A-Za-z][0-9A-Za-z\-]{2,})/i);
+  const qty = one(/\(\s*Q\s*\)\s*(?:QUANTITY|수량)?\s*[:：]?\s*([\d,]+)/i)
+           || one(/(?:^|\s)Q\s*[:：]?\s*([\d,]+)(?:\s|$)/);
+  const made = one(/\(\s*12D\s*\)\s*(?:DATE|제조년월일)?\s*[:：]?\s*(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{8})/i)
+            || one(/(?:^|\s)12D\s*[:：]?\s*(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{8})/i);
+  const lot = one(/\(\s*1T\s*\)\s*(?:LOT(?:\s*NO\.?)?)?\s*[:：]?\s*([0-9A-Za-z][0-9A-Za-z\-]{3,})/i)
+           || one(/(?:^|\s)1T\s*[:：]?\s*([0-9A-Za-z][0-9A-Za-z\-]{3,})/i);
+  const bin = one(/\(\s*B\s*\)\s*(?:REEL|BOX|제품)?\s*(?:REEL|BOX|NO\.?|번호)?\s*[:：]?\s*([0-9]{1,6})/i)
+           || one(/(?:^|\s)B\s*[:：]?\s*([0-9]{1,6})(?:\s|$)/);
+  if (itemCode || lot || (qty && /1P|1T|Q|12D|REEL|BOX|molex/i.test(s))) {
+    return { type: "molex", item_code: itemCode, qty: qty ? qty.replace(/,/g, "") : "", date: made, lot: lot, bin: bin };
+  }
+  return { type: "text", text: s };
+}
+
+/* ---------------- 품번·LOT 정규화 & 비교 ---------------- */
+// 품번: 앞자리 0 과 하이픈(-) 제거 비교 — 0357470410 == 35747-0410 == 357470410
+function normItem(v) { return String(v || "").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/^0+/, ""); }
+function normLot(v) { return String(v || "").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/^0+/, ""); }
+
+/* ---------------- 🏭 동신 LOT → 호기 자동 추출 ----------------
+   동신 LOT 규칙: 제조년2 + 월1(1~9,A,B,C) + 일2 + 설비번호2 + 금형차수1 + 조1 + D
+   예) 26C2124E1D → 설비번호 24 → 24호기 / 26C2120B1D → 20호기 / 24A1415D1D → 15호기 / 02 → 2호기 */
+const LOT_PRESS_RE = /^\d{2}[1-9A-C]\d{2}(\d{2})[A-Z]\d[A-Z]$/i;
+function pressFromLot(lot) {
+  const s = String(lot || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const m = s.match(LOT_PRESS_RE);
+  if (!m) return "";
+  const n = Number(m[1]);
+  if (!isFinite(n) || n < 1 || n > 99) return "";
+  return n + "호기";
+}
+function autoPressFromLot(lot, silent) {
+  const p = pressFromLot(lot);
+  if (!p) return "";
+  const cur = String(state.press || "").trim();
+  if (cur !== p) {
+    state.press = p;
+    saveState();
+    if (!silent) toast("🏭 라벨 LOT에서 호기 자동 입력: " + p);
+  }
+  try { if ($("inPress").value !== p) $("inPress").value = p; } catch (e) {}
+  return p;
+}
+
+function toRecord(raw) {
+  const s = String(raw == null ? "" : raw).trim();
+  const p = parseScan(s);
+  if (p && p.type === "molex") {
+    return { type: "molex", raw: s, item_code: p.item_code || "", lot: p.lot || "", qty: p.qty || "",
+             bin: p.bin || "", date: p.date || "", po: p.po || "", country: p.country || "" };
+  }
+  return { type: "text", raw: s, item_code: s, lot: "", qty: "", bin: "", date: "", po: "", country: "" };
+}
+function itemEqual(a, b) {
+  const na = normItem(a.item_code), nb = normItem(b.item_code);
+  if (!na || !nb) return false;
+  if (a.type === "molex" && b.type === "molex") return na === nb;
+  const ga = String(a.item_code || "").toUpperCase().replace(/\s+/g, "");
+  const gb = String(b.item_code || "").toUpperCase().replace(/\s+/g, "");
+  return ga === gb || na === nb;
+}
+function lotEqual(a, b) {
+  const na = normLot(a), nb = normLot(b);
+  if (!na && !nb) return true;
+  if (!na || !nb) return false;
+  return na === nb;
+}
+function qtyEqual(a, b) {
+  const sa = String(a == null ? "" : a).replace(/[^0-9]/g, ""), sb = String(b == null ? "" : b).replace(/[^0-9]/g, "");
+  if (!sa && !sb) return true;
+  if (!sa || !sb) return false;
+  return Number(sa) === Number(sb);
+}
+
+/* ---------------- 소리 · 진동 (Web Audio) ---------------- */
+let audioCtx = null;
+function ensureAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === "suspended") { const p = audioCtx.resume(); if (p && p.catch) p.catch(() => {}); }
+    return audioCtx;
+  } catch (e) { return null; }
+}
+function tone(freq, start, dur, type, vol) {
+  const ctx = audioCtx; if (!ctx) return;
+  try {
+    const t0 = ctx.currentTime + start;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.22, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.04);
+  } catch (e) {}
+}
+function markSound(kind) {
+  try { document.body.dataset.lastSound = kind; document.body.dataset.lastSoundAt = String(Date.now()); } catch (e) {}
+}
+function playOkSound() {
+  markSound("ok");
+  if (state.settings.sound === false) return;
+  const ctx = ensureAudio(); if (!ctx) return;
+  // 띵동! — 밝고 경쾌한 두 음 (E5 → A5)
+  tone(659.25, 0.00, 0.16, "triangle", 0.30);
+  tone(987.77, 0.11, 0.34, "triangle", 0.34);
+  tone(1318.51, 0.11, 0.34, "sine", 0.12);
+}
+function playNgSound() {
+  markSound("ng");
+  if (state.settings.sound === false) return;
+  const ctx = ensureAudio(); if (!ctx) return;
+  // 삐-삐-삐-! — 거친 세 번 경고음
+  for (let i = 0; i < 3; i++) {
+    const st = i * 0.28, dur = (i === 2) ? 0.42 : 0.20;
+    tone(880, st, dur, "square", 0.22);
+    tone(932, st, dur, "sawtooth", 0.09);
+  }
+}
+function playErrBeep() {
+  if (state.settings.sound === false) return;
+  const ctx = ensureAudio(); if (!ctx) return;
+  tone(220, 0, 0.18, "square", 0.16);
+}
+function vibrate(p) {
+  if (state.settings.sound === false) return;
+  try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {}
+}
+
+/* ---------------- 📸 라벨 사진 저장 — IndexedDB (dongshin_label_photos) ----------------
+   localStorage(5MB) 한계를 피하려고 사진은 IndexedDB 에 저장.
+   핸드폰 사진은 JPEG 로 줄여서(maxDim 1000px · quality 0.75) 보관한다.
+   레코드: { id, time, result, item, lot, refImg(BOX 기준 사진 Blob), cmpImg(보빈 비교 사진 Blob) } */
+const PHOTO_DB_NAME = "dongshin_label_photos";
+const PHOTO_STORE = "photos";
+const PHOTO_MAX_DIM = 1000, PHOTO_QUALITY = 0.75, PHOTO_HISTORY_CAP = 400;
+
+function openPhotoDb() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error("IndexedDB를 사용할 수 없습니다")); return; }
+    let req;
+    try { req = indexedDB.open(PHOTO_DB_NAME, 1); } catch (e) { reject(e); return; }
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(PHOTO_STORE)) db.createObjectStore(PHOTO_STORE, { keyPath: "id" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error("IndexedDB 열기 실패"));
+  });
+}
+async function idbPut(rec) {
+  const db = await openPhotoDb();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(PHOTO_STORE, "readwrite");
+      tx.objectStore(PHOTO_STORE).put(rec);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("사진 저장 실패"));
+      tx.onabort = () => reject(tx.error || new Error("사진 저장 취소"));
+    });
+  } finally { try { db.close(); } catch (e) {} }
+}
+async function idbGet(id) {
+  const db = await openPhotoDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(PHOTO_STORE, "readonly");
+      const rq = tx.objectStore(PHOTO_STORE).get(id);
+      rq.onsuccess = () => resolve(rq.result || null);
+      rq.onerror = () => reject(rq.error || new Error("사진 읽기 실패"));
+    });
+  } finally { try { db.close(); } catch (e) {} }
+}
+async function idbDelete(id) {
+  try {
+    const db = await openPhotoDb();
+    try {
+      await new Promise((resolve) => {
+        const tx = db.transaction(PHOTO_STORE, "readwrite");
+        tx.objectStore(PHOTO_STORE).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
+      });
+    } finally { try { db.close(); } catch (e) {} }
+  } catch (e) {}
+}
+async function idbClear() {
+  try {
+    const db = await openPhotoDb();
+    try {
+      await new Promise((resolve) => {
+        const tx = db.transaction(PHOTO_STORE, "readwrite");
+        tx.objectStore(PHOTO_STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
+      });
+    } finally { try { db.close(); } catch (e) {} }
+  } catch (e) {}
+}
+function compressImage(file, maxDim, quality) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w0 = img.naturalWidth, h0 = img.naturalHeight;
+        const scale = Math.min(1, maxDim / Math.max(w0, h0));
+        const w = Math.max(1, Math.round(w0 * scale)), h = Math.max(1, Math.round(h0 * scale));
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        c.toBlob((blob) => {
+          if (blob) resolve(blob); else reject(new Error("사진 압축 실패"));
+        }, "image/jpeg", quality);
+      } catch (e) { URL.revokeObjectURL(url); reject(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("사진을 열지 못했습니다")); };
+    img.src = url;
+  });
+}
+function setPhotoBadge(text, show) {
+  const el = $("photoBadge");
+  if (!show) { el.classList.add("hidden"); return; }
+  el.textContent = text;
+  el.classList.remove("hidden");
+}
+async function savePhotosFor(entry, base, cmp, photoFile, seq) {
+  let refBlob = basePhotoBlob, cmpBlob = null;
+  try {
+    if (photoFile && photoFile.type && /^image\//.test(photoFile.type)) {
+      cmpBlob = await compressImage(photoFile, PHOTO_MAX_DIM, PHOTO_QUALITY);
+    }
+  } catch (e) { cmpBlob = null; }
+  // 🖼 증빙 합본 — OK(무조건) · NG(참고용) 결과 화면용으로 자동 준비 (사진이 없어도 도장 합본 생성)
+  if (seq === resultSeq) {
+    resultPhotoCtx = { entry: entry, refBlob: refBlob, cmpBlob: cmpBlob };
+    prepareResultCombo(entry, refBlob, cmpBlob);
+  }
+  if (!refBlob && !cmpBlob) {
+    entry.hasPhotos = 0; saveState();
+    if (seq === resultSeq) setPhotoBadge("", false);
+    return;
+  }
+  try {
+    await idbPut({
+      id: entry.id, time: entry.time, result: entry.result,
+      item: base.item_code || "", lot: base.lot || "",
+      refImg: refBlob || null, cmpImg: cmpBlob || null
+    });
+    const n = (refBlob ? 1 : 0) + (cmpBlob ? 1 : 0);
+    entry.hasPhotos = n;
+    saveState();
+    if (seq === resultSeq) setPhotoBadge("📸 라벨 사진 " + n + "장 저장됨", true);
+    if ($("historyModal").classList.contains("show")) renderHistory();
+  } catch (e) {
+    entry.hasPhotos = 0; saveState();
+    if (seq === resultSeq) setPhotoBadge("⚠ 사진 저장 실패 — 저장 공간을 확인하세요", true);
+  }
+}
+
+/* ---------------- 🖼 증빙 합본 이미지 — ① BOX + ② 보빈 + OK/NG 도장 → 1080px JPEG 1장 ----------------
+   100% 오프라인 canvas 합성 (외부 라이브러리·서버 없음).
+   상단: OK 일치(초록)/NG 불일치(빨강) 도장 + 품번·LOT + 작업자·호기·시각 + (NG) 비교값
+   본문: ① BOX (기준) 사진 → ② 보빈 (비교) 사진 (세로 1080px 폭)
+   하단: 스캐너 서명 + BOX↔보빈 번호 참고 */
+const COMBO_W = 1080;
+const COMBO_QUALITY = 0.86;
+const COMBO_FONT = '"Noto Sans KR","Noto Sans CJK KR","Malgun Gothic","Apple SD Gothic Neo","Nanum Gothic",sans-serif';
+function comboFont(weight, px) { return weight + " " + px + "px " + COMBO_FONT; }
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n >= 1048576) return (n / 1048576).toFixed(2) + " MB";
+  return Math.max(1, Math.round(n / 1024)) + " KB";
+}
+function loadBlobImage(blob) {
+  return new Promise((resolve) => {
+    if (!blob) { resolve(null); return; }
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => { try { URL.revokeObjectURL(url); } catch (e) {} resolve(img); };
+    img.onerror = () => { try { URL.revokeObjectURL(url); } catch (e) {} resolve(null); };
+    img.src = url;
+  });
+}
+function canvasToJpegBlob(canvas, q) {
+  return new Promise((resolve, reject) => {
+    try {
+      if (canvas.toBlob) {
+        canvas.toBlob((b) => { if (b) resolve(b); else reject(new Error("JPEG 변환 실패")); }, "image/jpeg", q);
+      } else {
+        const data = canvas.toDataURL("image/jpeg", q);
+        const bin = atob(data.split(",")[1]);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        resolve(new Blob([arr], { type: "image/jpeg" }));
+      }
+    } catch (e) { reject(e); }
+  });
+}
+function rrPath(ctx, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function fitCanvasFont(ctx, text, maxW, weight, px, minPx) {
+  let size = px;
+  ctx.font = comboFont(weight, size);
+  while (size > (minPx || 16) && ctx.measureText(text).width > maxW) {
+    size -= 2;
+    ctx.font = comboFont(weight, size);
+  }
+  return size;
+}
+function comboFileName(entry) {
+  const date = String(entry.time || "").slice(0, 10) || "날짜";
+  const clean = (s) => String(s || "").replace(/[\\/:*?"<>|\s]+/g, "");
+  const item = clean(entry.baseItem || entry.cmpItem) || "품번";
+  const lot = clean(entry.baseLot || entry.cmpLot) || "LOT";
+  const res = entry.result === "OK" ? "OK" : "NG";
+  return date + "_" + item + "_" + lot + "_" + res + "_합본.jpg";
+}
+function comboShareTitle(entry) {
+  const ok = entry.result === "OK";
+  return (ok ? "✅ 라벨 일치 OK" : "🚨 라벨 불일치 NG") + " — " +
+         (entry.baseItem || entry.cmpItem || "품번") + " · " + (entry.baseLot || entry.cmpLot || "LOT");
+}
+function comboShareText(entry) {
+  const ok = entry.result === "OK";
+  const w = String(entry.worker || "").trim() || "—", p = String(entry.press || "").trim() || "—";
+  return (ok ? "✅ 라벨 일치 OK" : "🚨 라벨 불일치 NG") +
+         " · 품번 " + (entry.baseItem || "—") + " · LOT " + (entry.baseLot || "—") +
+         (ok ? "" : (entry.note ? " · " + entry.note : "")) +
+         "\n작업자 " + w + " · " + p + " · " + (entry.time || "");
+}
+
+function drawComboCanvas(e, refImg, cmpImg) {
+  const W = COMBO_W, PAD = 24, innerW = W - PAD * 2, GAP = 18;
+  const ok = e.result === "OK";
+  const BG = "#0b1220", CARD = "#0f1b31", LINE = "#2b3a55";
+  const stamp = ok ? { a: "#16a34a", b: "#15803d", ring: "#4ade80", ink: "#15803d" }
+                   : { a: "#dc2626", b: "#b91c1c", ring: "#f87171", ink: "#b91c1c" };
+  const worker = String(e.worker || "").trim() || "—";
+  const press = String(e.press || "").trim() || "—";
+  const item = e.baseItem || e.cmpItem || "—";
+  const lot = e.baseLot || e.cmpLot || "—";
+  const time = String(e.time || "");
+
+  /* ---- 레이아웃 계산 ---- */
+  const stampY = 70, stampH = 148;
+  const line2Y = stampY + stampH + 54;
+  const line3Y = line2Y + 58;
+  const line4Y = line3Y + 50;
+  const headerH = ok ? line3Y + 54 : line4Y + 54;
+  const BAR_H = 74, FOOT_H = 86;
+  const photoH = (img) => {
+    if (!img || !img.naturalWidth || !img.naturalHeight) return 320;
+    return Math.max(300, Math.min(1280, Math.round(innerW * img.naturalHeight / img.naturalWidth)));
+  };
+  const box1H = photoH(refImg), box2H = photoH(cmpImg);
+  const sec1Y = headerH + GAP;
+  const sec2Y = sec1Y + BAR_H + box1H + GAP;
+  const footY = sec2Y + BAR_H + box2H + GAP;
+  const H = footY + FOOT_H;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = "middle";
+
+  /* ---- 상단 헤더 ---- */
+  ctx.textAlign = "left"; ctx.font = comboFont(800, 25); ctx.fillStyle = "#7dd3fc";
+  ctx.fillText("동신 라벨 일치 검사 · 증빙 합본", PAD, 42);
+  ctx.textAlign = "right"; ctx.font = comboFont(700, 22); ctx.fillStyle = "#64748b";
+  ctx.fillText("오프라인 자동 생성", W - PAD, 42);
+
+  // 도장 블록
+  const grd = ctx.createLinearGradient(0, stampY, 0, stampY + stampH);
+  grd.addColorStop(0, stamp.a); grd.addColorStop(1, stamp.b);
+  rrPath(ctx, PAD, stampY, innerW, stampH, 28); ctx.fillStyle = grd; ctx.fill();
+  ctx.strokeStyle = stamp.ring; ctx.lineWidth = 6; ctx.stroke();
+
+  const stampCy = stampY + stampH / 2;
+  const label = ok ? "OK 일치" : "NG 불일치";
+  ctx.font = comboFont(900, ok ? 92 : 84);
+  const tw = ctx.measureText(label).width;
+  const iconD = 84, igap = 26;
+  const gx = Math.round((W - (iconD + igap + tw)) / 2);
+  const icx = gx + iconD / 2, icy = stampCy;
+  if (ok) {
+    // ✅ 모양 — 흰 원 + 초록 체크
+    ctx.beginPath(); ctx.arc(icx, icy, 42, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(icx - 20, icy + 2); ctx.lineTo(icx - 6, icy + 17); ctx.lineTo(icx + 21, icy - 16);
+    ctx.strokeStyle = stamp.ink; ctx.lineWidth = 13; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke();
+  } else {
+    // 경고 삼각형 + !
+    ctx.beginPath(); ctx.moveTo(icx, icy - 26); ctx.lineTo(icx + 30, icy + 22); ctx.lineTo(icx - 30, icy + 22); ctx.closePath();
+    ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 12; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.fillStyle = stamp.ink;
+    rrPath(ctx, icx - 4.5, icy - 10, 9, 20, 4.5); ctx.fill();
+    ctx.beginPath(); ctx.arc(icx, icy + 17, 5.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = comboFont(900, ok ? 92 : 84);
+  ctx.fillText(label, gx + iconD + igap, stampCy + 3);
+
+  // 품번 · LOT
+  const segs = [["품번 ", "#93c5fd"], [item, "#ffffff"], ["  ·  ", "#7c8db0"], ["LOT ", "#93c5fd"], [lot, "#ffffff"]];
+  ctx.font = comboFont(900, 52);
+  let totalW = 0; segs.forEach(s => { totalW += ctx.measureText(s[0]).width; });
+  let fs = 52;
+  while (fs > 26 && totalW > innerW) {
+    fs -= 2; ctx.font = comboFont(900, fs);
+    totalW = 0; segs.forEach(s => { totalW += ctx.measureText(s[0]).width; });
+  }
+  let sx = Math.round((W - totalW) / 2);
+  for (const [txt, col] of segs) { ctx.fillStyle = col; ctx.fillText(txt, sx, line2Y); sx += ctx.measureText(txt).width; }
+
+  // 작업자 · 호기 · 시각
+  const l3 = "작업자 " + worker + " · " + press + " · " + time;
+  fitCanvasFont(ctx, l3, innerW, 700, 36, 22);
+  ctx.textAlign = "center"; ctx.fillStyle = "#cbd5e1";
+  ctx.fillText(l3, W / 2, line3Y);
+
+  // NG 이면 비교값 + 다른 항목
+  if (!ok) {
+    const l4 = "비교 " + (e.cmpItem || "—") + " · " + (e.cmpLot || "—") + (e.note ? "  —  " + e.note : "");
+    fitCanvasFont(ctx, l4, innerW, 800, 32, 20);
+    ctx.textAlign = "center"; ctx.fillStyle = "#fecaca";
+    ctx.fillText(l4, W / 2, line4Y);
+  }
+
+  /* ---- 사진 2장 ---- */
+  const drawSection = (y, title, rightText, img, boxH, barA, barB) => {
+    const cardH = BAR_H + boxH;
+    ctx.save();
+    rrPath(ctx, PAD, y, innerW, cardH, 22); ctx.clip();
+    const bg = ctx.createLinearGradient(PAD, 0, PAD + innerW, 0);
+    bg.addColorStop(0, barA); bg.addColorStop(1, barB);
+    ctx.fillStyle = bg; ctx.fillRect(PAD, y, innerW, BAR_H);
+    ctx.fillStyle = "#020617"; ctx.fillRect(PAD, y + BAR_H, innerW, boxH);
+    if (img && img.naturalWidth && img.naturalHeight) {
+      const sc = Math.min(innerW / img.naturalWidth, boxH / img.naturalHeight);
+      const dw = Math.round(img.naturalWidth * sc), dh = Math.round(img.naturalHeight * sc);
+      const dx = PAD + Math.round((innerW - dw) / 2), dy = y + BAR_H + Math.round((boxH - dh) / 2);
+      try { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; } catch (er) {}
+      ctx.drawImage(img, dx, dy, dw, dh);
+    } else {
+      ctx.textAlign = "center"; ctx.fillStyle = "#64748b"; ctx.font = comboFont(800, 40);
+      ctx.fillText("사진 없음 (리더기 스캔)", PAD + innerW / 2, y + BAR_H + boxH / 2);
+    }
+    ctx.restore();
+    rrPath(ctx, PAD, y, innerW, cardH, 22);
+    ctx.strokeStyle = LINE; ctx.lineWidth = 3; ctx.stroke();
+    // 라벨 바
+    ctx.textAlign = "left"; ctx.fillStyle = "#ffffff"; ctx.font = comboFont(900, 42);
+    ctx.fillText(title, PAD + 24, y + BAR_H / 2 + 1);
+    if (rightText) {
+      ctx.textAlign = "right"; ctx.fillStyle = "rgba(255,255,255,.92)";
+      fitCanvasFont(ctx, rightText, innerW * 0.54, 800, 28, 17);
+      ctx.fillText(rightText, PAD + innerW - 24, y + BAR_H / 2 + 1);
+    }
+  };
+  drawSection(sec1Y, "① BOX (기준)", "품번 " + (e.baseItem || "—") + " · LOT " + (e.baseLot || "—"), refImg, box1H, "#0369a1", "#075985");
+  drawSection(sec2Y, "② 보빈 (비교)", "품번 " + (e.cmpItem || "—") + " · LOT " + (e.cmpLot || "—"), cmpImg, box2H, "#15803d", "#166534");
+
+  /* ---- 하단 서명 ---- */
+  ctx.textAlign = "left"; ctx.fillStyle = "#64748b"; ctx.font = comboFont(700, 25);
+  ctx.fillText("동신 라벨 혼입방지 스캐너 · 자동 생성 증빙", PAD, footY + FOOT_H / 2);
+  if (e.baseBin || e.cmpBin) {
+    ctx.textAlign = "right"; ctx.fillStyle = "#93a4c3"; ctx.font = comboFont(800, 26);
+    ctx.fillText("BOX " + (e.baseBin || "—") + " ↔ 보빈 " + (e.cmpBin || "—"), W - PAD, footY + FOOT_H / 2);
+  }
+  return canvas;
+}
+
+async function buildCombo(entry, refBlob, cmpBlob) {
+  const refImg = await loadBlobImage(refBlob);
+  const cmpImg = await loadBlobImage(cmpBlob);
+  const canvas = drawComboCanvas(entry, refImg, cmpImg);
+  const blob = await canvasToJpegBlob(canvas, COMBO_QUALITY);
+  return { blob: blob, url: URL.createObjectURL(blob), w: canvas.width, h: canvas.height,
+           name: comboFileName(entry), entry: entry };
+}
+
+function setComboButtons(ids, disabled) {
+  ids.forEach(id => { try { $(id).disabled = !!disabled; } catch (e) {} });
+}
+function resetResultCombo() {
+  resultComboSeq += 1;
+  if (resultCombo && resultCombo.url) { try { URL.revokeObjectURL(resultCombo.url); } catch (e) {} }
+  resultCombo = null;
+  resultPhotoCtx = null;
+  const th = $("comboThumb");
+  th.classList.add("hidden"); th.removeAttribute("src");
+  $("comboTitle").innerHTML = '🖼 증빙 합본 준비 중…<small>① BOX + ② 보빈 사진 → 1장 (1080px)</small>';
+  $("comboInfo").textContent = "합본 이미지를 만드는 중입니다…";
+  setComboButtons(["btnComboSave", "btnComboShare", "btnBothSave"], true);
+}
+async function prepareResultCombo(entry, refBlob, cmpBlob) {
+  const mySeq = ++resultComboSeq;
+  try {
+    const combo = await buildCombo(entry, refBlob, cmpBlob);
+    if (mySeq !== resultComboSeq || !resultOpen) { try { URL.revokeObjectURL(combo.url); } catch (e) {} return; }
+    if (resultCombo && resultCombo.url) { try { URL.revokeObjectURL(resultCombo.url); } catch (e) {} }
+    resultCombo = combo;
+    const th = $("comboThumb");
+    th.src = combo.url; th.classList.remove("hidden");
+    $("comboTitle").innerHTML = "🖼 증빙 합본 준비됨<small>" +
+      (entry.result === "OK" ? "✅ OK 일치 증빙" : "🚨 NG 불일치 기록") + " · " + esc(combo.name) + "</small>";
+    $("comboInfo").textContent = combo.w + " × " + combo.h + " px · JPEG " + fmtBytes(combo.blob.size) + " · 눌러서 크게 보기";
+    $("btnComboSave").disabled = false;
+    $("btnComboShare").disabled = false;
+    $("btnBothSave").disabled = !(refBlob || cmpBlob);
+  } catch (err) {
+    if (mySeq === resultComboSeq) {
+      $("comboTitle").innerHTML = "⚠ 증빙 합본 생성 실패";
+      $("comboInfo").textContent = "사진 보기에서 다시 시도해 주세요";
+      $("btnBothSave").disabled = !(refBlob || cmpBlob);
+    }
+  }
+}
+function resetHistCombo() {
+  histComboSeq += 1;
+  if (histCombo && histCombo.url) { try { URL.revokeObjectURL(histCombo.url); } catch (e) {} }
+  histCombo = null;
+  const pv = $("comboHistPreview");
+  pv.classList.add("hidden"); pv.removeAttribute("src");
+  setComboButtons(["dlComboHist", "shareComboHist"], true);
+  $("comboHistNote").textContent = "① + ② 사진에 OK/NG 도장을 합친 증빙 1장을 만드는 중…";
+}
+async function prepareHistCombo(entry, refBlob, cmpBlob) {
+  const mySeq = ++histComboSeq;
+  try {
+    const combo = await buildCombo(entry, refBlob, cmpBlob);
+    if (mySeq !== histComboSeq || !$("photoModal").classList.contains("show")) {
+      try { URL.revokeObjectURL(combo.url); } catch (e) {}
+      return;
+    }
+    histCombo = combo;
+    const pv = $("comboHistPreview");
+    pv.src = combo.url; pv.classList.remove("hidden");
+    $("dlComboHist").disabled = false;
+    $("shareComboHist").disabled = false;
+    $("comboHistNote").textContent = "증빙 합본 " + combo.w + " × " + combo.h + "px · JPEG " + fmtBytes(combo.blob.size) +
+      " · " + combo.name;
+  } catch (err) {
+    if (mySeq === histComboSeq) $("comboHistNote").textContent = "⚠ 증빙 합본을 만들지 못했습니다";
+  }
+}
+
+/* ---------------- 💾 합본 저장 · 📤 카톡 공유 · ↓ 2장 따로 저장 ---------------- */
+function triggerDownload(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 8000);
+}
+function comboByTarget(which) { return which === "hist" ? histCombo : resultCombo; }
+function ctxByTarget(which) { return which === "hist" ? histPhotoCtx : resultPhotoCtx; }
+function saveCombo(which) {
+  const c = comboByTarget(which);
+  if (!c || !c.blob) { toast("합본 이미지를 아직 준비하지 못했습니다", true); return; }
+  triggerDownload(c.blob, c.name);
+  toast("📥 합본 저장: " + c.name);
+}
+async function shareCombo(which) {
+  const c = comboByTarget(which);
+  if (!c || !c.blob) { toast("합본 이미지를 아직 준비하지 못했습니다", true); return; }
+  const entry = c.entry || {};
+  let file = null;
+  try { file = new File([c.blob], c.name, { type: "image/jpeg" }); } catch (e) { file = null; }
+  const title = comboShareTitle(entry), text = comboShareText(entry);
+  let canFileShare = false;
+  try {
+    canFileShare = !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+  } catch (e) { canFileShare = false; }
+  if (canFileShare) {
+    try {
+      await navigator.share({ files: [file], title: title, text: text });
+      toast("📤 공유창을 열었습니다 — 카카오톡을 선택하세요");
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;   // 사용자가 공유창을 닫음
+    }
+  }
+  // 공유창 미지원 PC/브라우저 → 자동 다운로드 + 안내
+  triggerDownload(c.blob, c.name);
+  toast("공유창이 없는 기기예요 → 갤러리에 저장했습니다. 카톡에서 사진으로 보내 주세요");
+}
+function saveBothPhotos(which) {
+  const cx = ctxByTarget(which);
+  if (!cx) { toast("사진을 아직 준비하지 못했습니다", true); return; }
+  const e = cx.entry || {};
+  const jobs = [];
+  if (cx.refBlob) jobs.push([cx.refBlob, photoFileName(e, "ref")]);
+  if (cx.cmpBlob) jobs.push([cx.cmpBlob, photoFileName(e, "cmp")]);
+  if (!jobs.length) { toast("저장된 라벨 사진이 없습니다", true); return; }
+  jobs.forEach(([blob, name], i) => setTimeout(() => triggerDownload(blob, name), i * 400));
+  toast("↓ " + jobs.length + "장 따로 저장: " + jobs.map(j => j[1]).join(" · "));
+}
+function openComboZoom(which) {
+  const c = comboByTarget(which);
+  if (!c || !c.url) { toast("합본 이미지를 아직 준비하지 못했습니다", true); return; }
+  comboZoomTarget = which;
+  $("comboZoomSub").textContent = c.name || "";
+  $("comboZoomImg").src = c.url;
+  $("comboModal").classList.add("show");
+  try { const sc = $("comboModal").querySelector(".combo-zoom-scroll"); if (sc) sc.scrollTop = 0; } catch (e) {}
+}
+function closeComboZoom() {
+  $("comboModal").classList.remove("show");
+  comboZoomTarget = null;
+}
+
+/* ---------------- 화면 렌더 ---------------- */
+function renderCounters() {
+  $("cntOk").textContent = String(state.counts.ok);
+  $("cntNg").textContent = String(state.counts.ng);
+}
+function renderBase() {
+  const box = $("baseInfo");
+  const b = state.base;
+  if (!b) {
+    box.innerHTML = '<div class="empty">아직 기준 라벨이 없습니다<br>① 기준 라벨을 먼저 찍어 주세요</div>';
+  } else {
+    const itemLbl = b.type === "molex" ? "품번" : "코드";
+    box.innerHTML =
+      '<div class="bi-item"><span class="k">' + itemLbl + '</span><span class="v">' + esc(b.item_code || "—") + '</span></div>' +
+      '<div class="bi-grid">' +
+        '<div class="bi-cell"><div class="k">LOT</div><div class="v">' + esc(b.lot || "—") + '</div></div>' +
+        '<div class="bi-cell"><div class="k">수량</div><div class="v">' + (b.qty ? esc(fmtNum(b.qty)) : "—") + '</div></div>' +
+        '<div class="bi-cell"><div class="k">BOX(릴)</div><div class="v">' + esc(b.bin || "—") + '</div></div>' +
+      '</div>' +
+      (b.date ? '<div class="bi-meta">제조일 ' + esc(fmtDate(b.date)) + (b.country ? " · " + esc(b.country) : "") + '</div>' : "");
+  }
+  renderStageVisual();
+}
+function renderStageVisual() {
+  const hasBase = !!state.base;
+  $("cardBase").classList.toggle("active", !hasBase);
+  $("cardCmp").classList.toggle("active", hasBase);
+  const cont = !!state.settings.continuous;
+  const mc = $("modeChip");
+  mc.textContent = cont ? "연속 검사 ON" : "1쌍 검사 · 기준 자동 초기화";
+  mc.classList.toggle("off", !cont);
+}
+
+/* ---------------- 기준 라벨 / 비교 라벨 처리 ---------------- */
+function focusReader(kind) {
+  try { const el = kind === "base" ? $("inReaderBase") : $("inReaderCmp"); el.focus(); } catch (e) {}
+}
+function needBase() {
+  setStatus("먼저 ① 기준 라벨(BOX·작업지시서)을 찍어 주세요", "err");
+  toast("먼저 ① 기준 라벨을 찍어 주세요", true);
+  const c = $("cardBase");
+  c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash");
+  try { c.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+  setTimeout(() => { try { c.classList.remove("flash"); } catch (e) {} }, 1200);
+}
+
+function handleRaw(kind, raw, source, photoFile) {
+  const s = String(raw || "").trim();
+  if (!s) return;
+  if (resultOpen) {
+    if (resultLocked) toast("🚨 NG 확인 완료를 먼저 눌러 주세요", true);
+    return;
+  }
+  if (kind === "base") {
+    const rec = toRecord(s);
+    const autoP = autoPressFromLot(rec.lot, true);   // 🏭 라벨 LOT에 호기가 있으면 자동 입력·저장
+    state.base = rec;
+    // 사진이 있으면(카메라 스캔) 이미 압축된 basePhotoBlob 사용, 리더기 스캔이면 사진 없음
+    if (!photoFile) basePhotoBlob = null;
+    saveState();
+    renderBase();
+    setStatus("① 기준 라벨 고정 완료 — 이제 ② 비교 라벨을 찍으세요", "ok");
+    toast("① 기준 라벨 고정 · 품번 " + (rec.item_code || "—") + " · LOT " + (rec.lot || "—") + (autoP ? " · 🏭 " + autoP : ""));
+    if (source === "reader") focusReader("cmp");
+  } else {
+    if (!state.base) { needBase(); return; }
+    const rec = toRecord(s);
+    autoPressFromLot(rec.lot, true);                 // 🏭 새 라벨의 LOT에서 호기가 뽑히면 자동 갱신
+    judgeAndShow(rec, source, photoFile);
+  }
+}
+
+function clearBase() {
+  if (resultOpen) return;
+  state.base = null;
+  basePhotoBlob = null;
+  saveState();
+  renderBase();
+  setStatus("① 기준 라벨을 초기화했습니다 — ① 기준 라벨을 찍어 주세요", "");
+  toast("① 기준 라벨을 초기화했습니다");
+  if (lastSource === "reader") focusReader("base");
+}
+
+function judgeAndShow(cmp, source, photoFile) {
+  const base = state.base;
+  const cfg = state.settings;
+  const itemEq = itemEqual(base, cmp);
+  const lotEq = lotEqual(base.lot, cmp.lot);
+  const qtyEq = qtyEqual(base.qty, cmp.qty);
+  const bothEmpty = (a, b) => !String(a || "").trim() && !String(b || "").trim();
+  const rows = [
+    { key: "item", label: "품번", liked: "item", judged: true, equal: itemEq, neutral: false,
+      dispA: base.item_code || "—", dispB: cmp.item_code || "—" },
+    { key: "lot", label: "LOT", judged: !!cfg.lot, equal: lotEq, neutral: bothEmpty(base.lot, cmp.lot),
+      dispA: base.lot || "—", dispB: cmp.lot || "—" },
+    { key: "qty", label: "수량", judged: !!cfg.qty, equal: qtyEq, neutral: bothEmpty(base.qty, cmp.qty),
+      dispA: base.qty ? fmtNum(base.qty) : "—", dispB: cmp.qty ? fmtNum(cmp.qty) : "—" },
+    { key: "box", label: "BOX(릴)", judged: false, equal: normLot(base.bin) === normLot(cmp.bin) && !!normLot(base.bin), neutral: false,
+      dispA: base.bin || "—", dispB: cmp.bin || "—" }
+  ];
+  const badRows = rows.filter(r => r.judged && !r.equal);
+  const ok = badRows.length === 0;
+  const note = ok ? "일치" : badRows.map(r => r.label + " 다름").join(", ");
+
+  const time = nowStr();
+  const id = "h" + Date.now().toString(36) + "_" + Math.floor(Math.random() * 46656).toString(36);
+  const entry = {
+    id: id,
+    time: time,
+    worker: String(state.worker || "").trim(),
+    press: String(state.press || "").trim(),
+    pressAuto: !!((pressFromLot(cmp.lot) && pressFromLot(cmp.lot) === String(state.press || "").trim()) ||
+                  (pressFromLot(base.lot) && pressFromLot(base.lot) === String(state.press || "").trim())),
+    result: ok ? "OK" : "NG",
+    baseItem: base.item_code || "", cmpItem: cmp.item_code || "",
+    baseLot: base.lot || "", cmpLot: cmp.lot || "",
+    baseQty: base.qty || "", cmpQty: cmp.qty || "",
+    baseBin: base.bin || "", cmpBin: cmp.bin || "",
+    note: note,
+    hasPhotos: 0
+  };
+  state.counts[ok ? "ok" : "ng"] += 1;
+  state.history.push(entry);
+  if (state.history.length > PHOTO_HISTORY_CAP) {
+    const dropped = state.history.slice(0, state.history.length - PHOTO_HISTORY_CAP);
+    state.history = state.history.slice(-PHOTO_HISTORY_CAP);
+    dropped.forEach(d => { if (d && d.id) idbDelete(d.id); });
+  }
+  saveState();
+  renderCounters();
+
+  if (ok) { playOkSound(); vibrate(120); }
+  else { playNgSound(); vibrate([200, 100, 200, 100, 300]); }
+
+  pressAutoNow = !!entry.pressAuto;
+  showResult(ok, rows, badRows, note, time);
+  lastSource = source || lastSource;
+
+  // 📸 라벨 사진 저장 — OK·NG 모두 증빙으로 자동 저장 (기준 BOX 사진 + 비교 보빈 사진)
+  const seq = resultSeq;
+  setPhotoBadge("", false);
+  if (basePhotoBlob || photoFile) setPhotoBadge("📸 라벨 사진 저장 중…", true);
+  savePhotosFor(entry, base, cmp, photoFile, seq);
+}
+
+/* ---------------- 결과 오버레이 ---------------- */
+function badgeHtml(r) {
+  if (!r.judged) return '<span class="badge b-ref">참고</span>';
+  if (r.neutral) return '<span class="badge b-ref">없음</span>';
+  return r.equal ? '<span class="badge b-ok">일치</span>' : '<span class="badge b-bad">다름</span>';
+}
+function showResult(ok, rows, badRows, note, time) {
+  resultOpen = true;
+  resultOk = ok;
+  resultSeq += 1;
+  resetResultCombo();
+  hideToast();
+  resultLocked = ok ? false : !!state.settings.lock;
+  const ov = $("resultOverlay");
+  ov.className = "overlay show " + (ok ? "ok" : "ng");
+  $("resBanner").textContent = ok ? "✅ OK 일치!" : "🚨 NG 불일치! 혼입 주의";
+  $("resSub").textContent = ok
+    ? "기준 라벨과 비교 라벨이 일치합니다 — 다음 ② 비교 라벨을 바로 찍으세요"
+    : "다른 항목: " + badRows.map(r => r.label).join(", ") + " — 혼입 주의! 격리 후 확인하세요";
+
+  const chips = ok
+    ? rows.filter(r => r.judged && !r.neutral).map(r => '<span class="chip good">' + esc(r.label) + ' 일치</span>').join("")
+    : badRows.map(r => '<span class="chip bad">' + esc(r.label) + ' 다름</span>').join("");
+  $("resChips").innerHTML = chips;
+
+  let html = '<div class="tr head"><div class="k">항목</div><div>기준</div><div>비교</div><div>결과</div></div>';
+  for (const r of rows) {
+    const bad = r.judged && !r.equal;
+    html += '<div class="tr' + (bad ? " bad" : "") + '" data-row="' + r.key + '">' +
+      '<div class="k">' + esc(r.label) + '</div>' +
+      '<div class="val">' + esc(r.dispA) + '</div>' +
+      '<div class="val' + (r.judged ? "" : " ref") + '">' + esc(r.dispB) + '</div>' +
+      '<div>' + badgeHtml(r) + '</div></div>';
+  }
+  $("resTable").innerHTML = html;
+
+  const w = String(state.worker || "").trim(), p = String(state.press || "").trim();
+  $("resMeta").textContent = "시각 " + time.slice(11) + " · 작업자 " + (w || "—") + " · 호기 " + (p || "—") +
+    (p && pressAutoNow ? "(LOT 자동)" : "") +
+    " · OK " + state.counts.ok + "건 · NG " + state.counts.ng + "건";
+
+  const showNextClose = ok || !resultLocked;
+  $("btnNextCmp").classList.toggle("hidden", !showNextClose);
+  $("btnCloseRes").classList.toggle("hidden", !showNextClose);
+  $("btnAckNg").classList.toggle("hidden", !(!ok && resultLocked));
+  $("btnPinUnlock").classList.toggle("hidden", !(!ok && resultLocked));
+
+  try { ov.scrollTop = 0; } catch (e) {}
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+}
+
+function closeResult() {
+  const ov = $("resultOverlay");
+  if (!ov.classList.contains("show")) return;
+  if (resultLocked) return; // NG 잠금 중에는 닫을 수 없음
+  ov.className = "overlay";
+  resultOpen = false;
+  const wasOk = resultOk;
+  const cont = !!state.settings.continuous;
+  if (!cont) {
+    // 1쌍 검사 모드 — 기준 라벨 자동 초기화
+    state.base = null;
+    saveState();
+    renderBase();
+    setStatus("① 기준 라벨을 초기화했습니다 — 다음 ① 기준 라벨을 찍어 주세요", "");
+    if (lastSource === "reader") focusReader("base");
+  } else {
+    renderStageVisual();
+    setStatus(wasOk ? "② 비교 라벨을 계속 찍으세요 — 기준 고정 중" : "② 비교 라벨을 다시 찍으세요 — 기준 고정 중", "ok");
+    if (lastSource === "reader") focusReader("cmp");
+  }
+}
+
+/* ---------------- 카메라(사진 찍기) — ZXing + jsQR 폴백 (MES 검증판 그대로) ---------------- */
+const CAM_MAXDIMS = [1600, 1024, 800];
+const CAM_NOT_FOUND = "바코드(PDF417·QR)를 찾지 못했어요. 라벨 코드가 수평·선명하게 보이게 가까이 찍어 주세요.";
+function camHasZxing() { return !!(window.ZXing && ZXing.MultiFormatReader && ZXing.HybridBinarizer); }
+function camZxingDecodeCanvas(canvas) {
+  if (!camHasZxing()) return null;
+  const w = canvas.width, h = canvas.height;
+  if (!w || !h) return null;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const id = ctx.getImageData(0, 0, w, h);
+  const n = w * h, gray = new Uint8ClampedArray(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) gray[i] = (id.data[j] + 2 * id.data[j + 1] + id.data[j + 2]) >> 2;
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+    ZXing.BarcodeFormat.PDF_417, ZXing.BarcodeFormat.QR_CODE,
+    ZXing.BarcodeFormat.DATA_MATRIX, ZXing.BarcodeFormat.CODE_128
+  ]);
+  const reader = new ZXing.MultiFormatReader();
+  for (const Binarizer of [ZXing.HybridBinarizer, ZXing.GlobalHistogramBinarizer]) {
+    try {
+      const bmp = new ZXing.BinaryBitmap(new Binarizer(new ZXing.RGBLuminanceSource(gray, w, h)));
+      const r = reader.decode(bmp, hints);
+      if (r && r.getText && r.getText()) return r.getText();
+    } catch (e) { /* 다음 이진화·포맷 시도 */ }
+  }
+  return null;
+}
+async function decodeQrFromFile(file) {
+  const hasZx = camHasZxing(), hasJs = (typeof jsQR === "function");
+  if (!hasZx && !hasJs) throw new Error("바코드 해석 파일(zxing.min.js·jsQR.js)을 불러오지 못했습니다. 새로고침해 주세요.");
+  let src = null, w0 = 0, h0 = 0, release = () => {};
+  if (typeof createImageBitmap === "function") {
+    try {
+      src = await createImageBitmap(file);
+      w0 = src.width; h0 = src.height;
+      release = () => { try { src.close(); } catch (e) {} };
+    } catch (e) { src = null; }
+  }
+  if (!src) {
+    const url = URL.createObjectURL(file);
+    src = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("사진을 열지 못했습니다. 다시 찍어 주세요.")); };
+      img.src = url;
+    });
+    w0 = src.naturalWidth; h0 = src.naturalHeight;
+    release = () => URL.revokeObjectURL(url);
+  }
+  try {
+    if (!w0 || !h0) throw new Error("사진 크기를 확인하지 못했습니다. 다시 찍어 주세요.");
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const draw = (crop, maxDim, rot) => {
+      const c = crop || [0, 0, 1, 1];
+      const sx = Math.round(c[0] * w0), sy = Math.round(c[1] * h0);
+      const sw = Math.max(1, Math.round((c[2] - c[0]) * w0)), sh = Math.max(1, Math.round((c[3] - c[1]) * h0));
+      const scale = Math.min(1, maxDim / Math.max(sw, sh));
+      const w = Math.max(1, Math.round(sw * scale)), h = Math.max(1, Math.round(sh * scale));
+      const cw = (rot % 180) ? h : w, ch = (rot % 180) ? w : h;
+      canvas.width = cw; canvas.height = ch;
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cw, ch);
+      ctx.save(); ctx.translate(cw / 2, ch / 2);
+      if (rot) ctx.rotate(rot * Math.PI / 180);
+      ctx.drawImage(src, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    };
+    // ① ZXing — 실제 몰렉스 PDF417 · QR · DataMatrix · Code128
+    if (hasZx) {
+      const tries = [
+        [[0, 0, 1, 1], 2400, 0],             // 원본(최대 2400px)
+        [[0, 0, 1, 1], 1600, 0],             // 1600 리사이즈
+        [[0, 0, 1, 1], 1200, 0],             // 1200 리사이즈
+        [[0, 0.45, 1, 1], 1600, 0],          // 하단 절반 크롭
+        [[0.15, 0.2, 0.85, 0.85], 1600, 0],  // 중앙 크롭
+        [[0, 0, 1, 1], 1600, 90],            // 옆으로 누워 찍힌 사진
+        [[0, 0, 1, 1], 1600, 270]
+      ];
+      for (const [crop, maxDim, rot] of tries) {
+        draw(crop, maxDim, rot);
+        const hit = camZxingDecodeCanvas(canvas);
+        if (hit) return hit;
+      }
+    }
+    // ② jsQR 폴백 — QR 전용
+    if (hasJs) {
+      for (const maxDim of CAM_MAXDIMS) {
+        draw([0, 0, 1, 1], maxDim, 0);
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const hit = jsQR(imgData.data, canvas.width, canvas.height, { inversionAttempts: "attemptBoth" });
+        if (hit && hit.data) return hit.data;
+      }
+    }
+    return null;
+  } finally { release(); }
+}
+
+function openFile(kind) {
+  if (resultOpen) { if (resultLocked) toast("🚨 NG 확인 완료를 먼저 눌러 주세요", true); return; }
+  if (kind === "cmp" && !state.base) { needBase(); return; }
+  ensureAudio();
+  const inp = kind === "base" ? $("fileBase") : $("fileCmp");
+  try { inp.click(); } catch (e) { toast("카메라를 열지 못했습니다", true); }
+}
+async function onFileChange(ev, kind) {
+  const inp = ev.target;
+  const f = inp.files && inp.files[0];
+  try { inp.value = ""; } catch (e) {}
+  if (!f || camBusy) return;
+  if (resultOpen) { if (resultLocked) toast("🚨 NG 확인 완료를 먼저 눌러 주세요", true); return; }
+  if (kind === "cmp" && !state.base) { needBase(); return; }
+  camBusy = true;
+  lastSource = "cam";
+  setStatus("📷 사진에서 바코드(PDF417·QR)를 읽는 중…", "busy");
+  try {
+    const text = await decodeQrFromFile(f);
+    if (resultOpen) return;
+    if (!text) { setStatus(CAM_NOT_FOUND, "err"); toast(CAM_NOT_FOUND, true); return; }
+    if (kind === "base") {
+      // ① 기준 라벨 사진 — JPEG 압축(maxDim 1000 · quality 0.75)으로 보관해 ② 비교마다 함께 저장
+      try { basePhotoBlob = await compressImage(f, PHOTO_MAX_DIM, PHOTO_QUALITY); } catch (e) { basePhotoBlob = null; }
+    }
+    handleRaw(kind, String(text).trim(), "cam", f);
+  } catch (e) {
+    const msg = (e && e.message) || "사진을 읽지 못했습니다. 다시 찍어 주세요.";
+    setStatus(msg, "err");
+    toast(msg, true);
+  } finally {
+    camBusy = false;
+    renderStageVisual();
+  }
+}
+
+function onReaderKey(ev, kind) {
+  if (ev.key !== "Enter") return;
+  ev.preventDefault();
+  const inp = ev.target;
+  const v = inp.value;
+  inp.value = "";
+  ensureAudio();
+  if (resultOpen) { if (resultLocked) toast("🚨 NG 확인 완료를 먼저 눌러 주세요", true); return; }
+  if (kind === "cmp" && !state.base) { needBase(); return; }
+  lastSource = "reader";
+  handleRaw(kind, v, "reader");
+}
+
+/* ---------------- 이력 · CSV ---------------- */
+function buildCsv() {
+  const head = ["시각", "작업자", "호기", "판정", "기준품번", "비교품번", "기준LOT", "비교LOT", "기준수량", "비교수량", "비고"];
+  const cell = (v) => {
+    const s = String(v == null ? "" : v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const lines = [head.map(cell).join(",")];
+  for (const h of state.history) {
+    lines.push([h.time, h.worker, h.press, h.result, h.baseItem, h.cmpItem, h.baseLot, h.cmpLot,
+                h.baseQty, h.cmpQty, h.note].map(cell).join(","));
+  }
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
+function downloadCsv() {
+  const d = new Date();
+  const name = "동신_라벨검사이력_" + d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) +
+               "_" + pad2(d.getHours()) + pad2(d.getMinutes()) + ".csv";
+  const blob = new Blob([buildCsv()], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 5000);
+  toast("📥 CSV 내려받기: " + name);
+}
+function renderHistory() {
+  const h = state.history;
+  $("histCount").textContent = h.length + "건";
+  $("histSum").textContent = "OK " + state.counts.ok + "건 · NG " + state.counts.ng + "건";
+  const box = $("histList");
+  if (!h.length) { box.innerHTML = '<div class="hist-empty">아직 검사 이력이 없습니다</div>'; return; }
+  box.innerHTML = h.slice().reverse().map(r => {
+    const ok = r.result === "OK";
+    const nph = Number(r.hasPhotos) || 0;
+    return '<div class="hitem tap ' + (ok ? "ok" : "ng") + '"' + (r.id ? ' data-id="' + esc(r.id) + '"' : '') + '>' +
+      '<div class="hrow1"><span class="hres ' + (ok ? "ok" : "ng") + '">' + (ok ? "OK" : "NG") + '</span>' +
+      '<span class="htime">' + esc(r.time) + '</span><span>' + esc(r.baseItem || "—") + '</span>' +
+      (nph > 0 ? '<span class="hphotos">📸 ' + nph + '장</span>' : '') +
+      '<span class="hopen">›</span></div>' +
+      '<div class="sub">기준 LOT ' + esc(r.baseLot || "—") + ' · 수량 ' + (r.baseQty ? esc(fmtNum(r.baseQty)) : "—") + '</div>' +
+      '<div class="sub">비교 품번 ' + esc(r.cmpItem || "—") + ' · 비교 LOT ' + esc(r.cmpLot || "—") + ' · 수량 ' + (r.cmpQty ? esc(fmtNum(r.cmpQty)) : "—") + '</div>' +
+      '<div class="sub">' + (r.worker ? "작업자 " + esc(r.worker) + " · " : "") + (r.press ? "호기 " + esc(r.press) + " · " : "") +
+      '<span class="note">' + esc(r.note || (ok ? "일치" : "")) + '</span></div>' +
+      '</div>';
+  }).join("");
+}
+
+/* ---------------- 📸 라벨 사진 보기 · 개별 다운로드 ---------------- */
+function revokePhotoUrls() {
+  photoUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+  photoUrls = [];
+}
+function photoFileName(entry, kind) {
+  const date = String(entry.time || "").slice(0, 10) || "날짜";
+  const clean = (s) => String(s || "").replace(/[\\/:*?"<>|\s]+/g, "");
+  const item = clean(entry.baseItem || entry.cmpItem) || "품번";
+  const lot = clean(entry.baseLot || entry.cmpLot) || "LOT";
+  return date + "_" + item + "_" + lot + "_" + (kind === "ref" ? "BOX" : "보빈") + ".jpg";
+}
+async function openPhotoViewer(id) {
+  hideToast();
+  const entry = state.history.find(h => h.id === id);
+  if (!entry) { toast("이 기록을 찾지 못했습니다", true); return; }
+  photoCurrentId = id;
+  let rec = null;
+  try { rec = await idbGet(id); } catch (e) { rec = null; }
+  const refBlob = rec && rec.refImg ? rec.refImg : null;
+  const cmpBlob = rec && rec.cmpImg ? rec.cmpImg : null;
+  $("photoResTag").textContent = entry.result === "OK" ? "OK" : "NG";
+  $("photoMeta").textContent = entry.time + " · 품번 " + (entry.baseItem || "—") + " · LOT " + (entry.baseLot || "—") + (entry.note ? " · " + entry.note : "");
+  revokePhotoUrls();
+  const slot = (kind, blob) => {
+    const img = kind === "ref" ? $("imgRef") : $("imgCmp");
+    const emp = kind === "ref" ? $("emptyRef") : $("emptyCmp");
+    const btn = kind === "ref" ? $("dlRef") : $("dlCmp");
+    if (blob) {
+      const u = URL.createObjectURL(blob); photoUrls.push(u);
+      img.src = u; img.classList.remove("hidden"); emp.classList.add("hidden");
+      btn.disabled = false;
+    } else {
+      img.removeAttribute("src"); img.classList.add("hidden"); emp.classList.remove("hidden");
+      btn.disabled = true;
+    }
+  };
+  slot("ref", refBlob);
+  slot("cmp", cmpBlob);
+  $("photoFileNames").textContent = "저장 파일명 — ① " + photoFileName(entry, "ref") + "  /  ② " + photoFileName(entry, "cmp");
+  histPhotoCtx = { entry: entry, refBlob: refBlob, cmpBlob: cmpBlob };
+  resetHistCombo();
+  $("photoModal").classList.add("show");
+  prepareHistCombo(entry, refBlob, cmpBlob);
+}
+function closePhotoViewer() {
+  $("photoModal").classList.remove("show");
+  resetHistCombo();
+  histPhotoCtx = null;
+  if (comboZoomTarget === "hist") closeComboZoom();
+  revokePhotoUrls();
+  photoCurrentId = null;
+}
+async function downloadPhoto(kind) {
+  if (!photoCurrentId) return;
+  const entry = state.history.find(h => h.id === photoCurrentId);
+  if (!entry) return;
+  let rec = null;
+  try { rec = await idbGet(photoCurrentId); } catch (e) { rec = null; }
+  const blob = rec ? (kind === "ref" ? rec.refImg : rec.cmpImg) : null;
+  if (!blob) { toast("저장된 사진이 없습니다", true); return; }
+  const name = photoFileName(entry, kind);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 5000);
+  toast("⬇ 사진 저장: " + name);
+}
+function openHistory() {
+  hideToast();
+  renderHistory();
+  $("historyModal").classList.add("show");
+}
+function closeHistory() { $("historyModal").classList.remove("show"); }
+
+/* ---------------- 설정 ------------ */
+function openSettings() {
+  hideToast();
+  $("setLot").checked = !!state.settings.lot;
+  $("setQty").checked = !!state.settings.qty;
+  $("setCont").checked = !!state.settings.continuous;
+  $("setLock").checked = !!state.settings.lock;
+  $("setSound").checked = state.settings.sound !== false;
+  $("setPinCur").value = ""; $("setPinNew").value = "";
+  $("setPinMsg").textContent = ""; $("setPinMsg").className = "setmsg";
+  $("settingsModal").classList.add("show");
+}
+function closeSettings() { $("settingsModal").classList.remove("show"); }
+
+/* ---------------- PIN 패드 ------------ */
+function renderPin() {
+  $("pinDots").textContent = "●".repeat(pinBuf.length) + "○".repeat(4 - pinBuf.length);
+}
+function openPin(purpose, cb, title) {
+  pinPurpose = purpose; pinCb = cb || null; pinBuf = "";
+  $("pinTitle").textContent = title || "🔒 관리자 PIN";
+  $("pinErr").textContent = "";
+  renderPin();
+  $("pinModal").classList.add("show");
+}
+function closePin() { $("pinModal").classList.remove("show"); pinBuf = ""; pinPurpose = null; pinCb = null; }
+function pinPress(k) {
+  if (k === "cancel") { closePin(); return; }
+  if (k === "del") { pinBuf = pinBuf.slice(0, -1); $("pinErr").textContent = ""; renderPin(); return; }
+  if (!/^\d$/.test(k)) return;
+  if (pinBuf.length >= 4) return;
+  pinBuf += k;
+  $("pinErr").textContent = "";
+  renderPin();
+  if (pinBuf.length === 4) setTimeout(checkPin, 120);
+}
+function checkPin() {
+  if (pinBuf.length !== 4) return;
+  if (pinBuf === String(state.settings.pin)) {
+    const purpose = pinPurpose, cb = pinCb;
+    closePin();
+    if (purpose === "unlock") {
+      resultLocked = false;
+      closeResult();
+      toast("🔓 관리자 확인 완료 — 다음 스캔이 가능합니다");
+    } else if (cb) cb();
+  } else {
+    $("pinErr").textContent = "PIN이 틀렸습니다";
+    pinBuf = "";
+    renderPin();
+    const card = $("pinCard");
+    card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+    playErrBeep();
+  }
+}
+
+/* ---------------- PWA: 서비스워커 + 설치 배너 ------------ */
+function isStandalone() {
+  try { return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true; }
+  catch (e) { return false; }
+}
+if ("serviceWorker" in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)) {
+  window.addEventListener("load", () => {
+    try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
+  });
+}
+let deferredInstall = null;
+function refreshInstallBanner() {
+  const ib = $("installBanner");
+  let dismissed = false;
+  try { dismissed = localStorage.getItem("lbl_install_dismissed") === "1"; } catch (e) {}
+  if (isStandalone() || dismissed) { ib.classList.add("hidden"); return; }
+  ib.classList.remove("hidden");
+  $("btnInstall").textContent = deferredInstall ? "지금 설치" : "설치 방법";
+}
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+  refreshInstallBanner();
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstall = null;
+  $("installBanner").classList.add("hidden");
+  toast("📲 홈 화면에 앱으로 설치되었습니다");
+});
+function openInstallGuide() { $("installGuideModal").classList.add("show"); }
+function closeInstallGuide() { $("installGuideModal").classList.remove("show"); }
+
+/* ---------------- 이벤트 연결 ------------ */
+$("btnHistory").addEventListener("click", openHistory);
+$("histClose").addEventListener("click", closeHistory);
+$("historyModal").addEventListener("click", (e) => { if (e.target === $("historyModal")) closeHistory(); });
+$("btnCsv").addEventListener("click", downloadCsv);
+$("btnHistClear").addEventListener("click", () => {
+  openPin("clear", () => {
+    state.history = [];
+    state.counts = { ok: 0, ng: 0 };
+    saveState(); renderCounters(); renderHistory();
+    idbClear();
+    setStatus("이력을 초기화했습니다 — ① 기준 라벨을 찍어 주세요", "");
+    toast("🧹 이력과 저장 사진을 모두 초기화했습니다");
+  }, "🧹 이력 초기화 · 관리자 PIN");
+});
+$("histList").addEventListener("click", (e) => {
+  const it = e.target.closest(".hitem");
+  if (!it) return;
+  const id = it.getAttribute("data-id");
+  if (!id) { toast("이 기록에는 저장된 사진이 없습니다"); return; }
+  openPhotoViewer(id);
+});
+$("photoClose").addEventListener("click", closePhotoViewer);
+$("photoDone").addEventListener("click", closePhotoViewer);
+$("photoModal").addEventListener("click", (e) => { if (e.target === $("photoModal")) closePhotoViewer(); });
+$("dlRef").addEventListener("click", () => downloadPhoto("ref"));
+$("dlCmp").addEventListener("click", () => downloadPhoto("cmp"));
+
+/* 🖼 증빙 합본 버튼 */
+$("btnComboSave").addEventListener("click", () => saveCombo("result"));
+$("btnComboShare").addEventListener("click", () => shareCombo("result"));
+$("btnBothSave").addEventListener("click", () => saveBothPhotos("result"));
+$("comboThumb").addEventListener("click", () => openComboZoom("result"));
+$("dlComboHist").addEventListener("click", () => saveCombo("hist"));
+$("shareComboHist").addEventListener("click", () => shareCombo("hist"));
+$("comboHistPreview").addEventListener("click", () => openComboZoom("hist"));
+$("comboZoomClose").addEventListener("click", closeComboZoom);
+$("comboModal").addEventListener("click", (e) => { if (e.target === $("comboModal")) closeComboZoom(); });
+$("comboZoomSave").addEventListener("click", () => saveCombo(comboZoomTarget || "result"));
+$("comboZoomShare").addEventListener("click", () => shareCombo(comboZoomTarget || "result"));
+
+$("btnSettings").addEventListener("click", openSettings);
+$("setClose").addEventListener("click", closeSettings);
+$("btnSetDone").addEventListener("click", closeSettings);
+$("settingsModal").addEventListener("click", (e) => { if (e.target === $("settingsModal")) closeSettings(); });
+$("setLot").addEventListener("change", (e) => { state.settings.lot = e.target.checked; saveState(); toast("LOT 비교 " + (e.target.checked ? "ON" : "OFF")); });
+$("setQty").addEventListener("change", (e) => { state.settings.qty = e.target.checked; saveState(); toast("수량 비교 " + (e.target.checked ? "ON" : "OFF")); });
+$("setCont").addEventListener("change", (e) => { state.settings.continuous = e.target.checked; saveState(); renderStageVisual(); toast("연속 검사 모드 " + (e.target.checked ? "ON — 기준 고정" : "OFF — 1건마다 기준 초기화")); });
+$("setLock").addEventListener("change", (e) => { state.settings.lock = e.target.checked; saveState(); toast("관리자 확인 잠금 " + (e.target.checked ? "ON" : "OFF")); });
+$("setSound").addEventListener("change", (e) => { state.settings.sound = e.target.checked; saveState(); toast("소리·진동 " + (e.target.checked ? "ON" : "OFF")); });
+$("btnPinChange").addEventListener("click", () => {
+  const cur = $("setPinCur").value.trim(), nw = $("setPinNew").value.trim();
+  const msg = $("setPinMsg");
+  if (cur !== String(state.settings.pin)) { msg.textContent = "현재 PIN이 틀렸습니다"; msg.className = "setmsg err"; return; }
+  if (!/^\d{4}$/.test(nw)) { msg.textContent = "새 PIN은 숫자 4자리로 넣어 주세요"; msg.className = "setmsg err"; return; }
+  state.settings.pin = nw; saveState();
+  $("setPinCur").value = ""; $("setPinNew").value = "";
+  msg.textContent = "✔ 관리자 PIN이 변경되었습니다"; msg.className = "setmsg";
+  toast("🔑 관리자 PIN이 변경되었습니다");
+});
+$("btnCntReset").addEventListener("click", () => {
+  openPin("counts", () => {
+    state.counts = { ok: 0, ng: 0 };
+    saveState(); renderCounters();
+    toast("OK / NG 카운트를 초기화했습니다");
+  }, "OK / NG 카운트 초기화 · 관리자 PIN");
+});
+
+$("pinPad").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-k]");
+  if (b) pinPress(b.getAttribute("data-k"));
+});
+$("pinModal").addEventListener("click", (e) => { if (e.target === $("pinModal")) closePin(); });
+
+$("btnCamBase").addEventListener("click", () => openFile("base"));
+$("btnCamCmp").addEventListener("click", () => openFile("cmp"));
+$("fileBase").addEventListener("change", (e) => onFileChange(e, "base"));
+$("fileCmp").addEventListener("change", (e) => onFileChange(e, "cmp"));
+$("inReaderBase").addEventListener("keydown", (e) => onReaderKey(e, "base"));
+$("inReaderCmp").addEventListener("keydown", (e) => onReaderKey(e, "cmp"));
+$("btnBaseClear").addEventListener("click", clearBase);
+
+$("btnAckNg").addEventListener("click", () => { resultLocked = false; closeResult(); });
+$("btnCloseRes").addEventListener("click", () => closeResult());
+$("btnNextCmp").addEventListener("click", () => { if (resultLocked) return; closeResult(); openFile("cmp"); });
+$("btnPinUnlock").addEventListener("click", () => openPin("unlock", null, "🔒 NG 확인 · 관리자 PIN"));
+$("resultOverlay").addEventListener("click", (e) => { /* 오버레이 바깥 클릭으로는 닫히지 않음 (실수 방지) */ });
+
+$("btnInstall").addEventListener("click", async () => {
+  if (deferredInstall) {
+    try { deferredInstall.prompt(); await deferredInstall.userChoice; } catch (e) {}
+    deferredInstall = null;
+    refreshInstallBanner();
+    return;
+  }
+  openInstallGuide();
+});
+$("btnInstallX").addEventListener("click", () => {
+  try { localStorage.setItem("lbl_install_dismissed", "1"); } catch (e) {}
+  $("installBanner").classList.add("hidden");
+});
+$("btnGuideClose").addEventListener("click", closeInstallGuide);
+$("btnGuideOk").addEventListener("click", closeInstallGuide);
+$("installGuideModal").addEventListener("click", (e) => { if (e.target === $("installGuideModal")) closeInstallGuide(); });
+
+$("inWorker").addEventListener("input", (e) => { state.worker = e.target.value; saveState(); });
+$("inPress").addEventListener("input", (e) => { state.press = e.target.value; saveState(); });
+
+/* ---------------- 시작 ------------- */
+// 🏭 저장된 기준 라벨의 LOT에 호기가 있는데 호기 입력이 비어 있으면 자동으로 채운다
+if (state.base && !String(state.press || "").trim()) {
+  const p0 = pressFromLot(state.base.lot);
+  if (p0) { state.press = p0; saveState(); }
+}
+$("inWorker").value = state.worker || "";
+$("inPress").value = state.press || "";
+renderCounters();
+renderBase();
+refreshInstallBanner();
+if (state.base) setStatus("② 비교 라벨(보빈·제품)을 계속 찍으세요 — 기준 고정 중", "ok");
+else setStatus("① 기준 라벨(BOX·작업지시서)을 먼저 찍어 주세요", "");
+// 첫 터치에서 오디오 잠금 해제 (모바일)
+document.addEventListener("pointerdown", () => { ensureAudio(); }, { passive: true });
+
+/* 테스트·디버그용 전역 노출 */
+window.LC = { state: () => state, buildCsv: buildCsv, parseScan: parseScan, toRecord: toRecord,
+              normItem: normItem, normLot: normLot, handleRaw: handleRaw,
+              idbGet: idbGet, idbClear: idbClear, PHOTO_DB_NAME: PHOTO_DB_NAME, PHOTO_STORE: PHOTO_STORE,
+              pressFromLot: pressFromLot, comboFileName: comboFileName, drawComboCanvas: drawComboCanvas, COMBO_W: COMBO_W,
+              resultCombo: () => resultCombo, histCombo: () => histCombo };
+</script>
+</body>
+</html>
