@@ -128,6 +128,27 @@ input,textarea{font-family:inherit;}
 .vadd:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25);}
 .qhint{font-size:11.5px;font-weight:700;color:#9fb6d9;line-height:1.4;}
 .qhint b{color:#ffedd5;font-weight:900;}
+/* v10: 설비 메인 사진(대표 사진) — 설비명 칸 아래 등록·미리보기·변경·삭제·보고서 포함 토글 */
+.eqphoto{display:flex;flex-direction:column;gap:6px;}
+.ephint{font-size:11.5px;font-weight:700;color:#8fa6c8;line-height:1.45;background:#0d1729;border:1.5px dashed #334a6e;border-radius:11px;padding:9px 11px;}
+.ephoto-add{width:100%;min-height:46px;border-radius:12px;background:#0d1729;border:1.5px dashed #38bdf8;color:#bae6fd;font-size:14px;font-weight:900;letter-spacing:-.2px;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 2px 0 rgba(0,0,0,.2);}
+.ephoto-add:active{transform:translateY(1px);background:#122240;}
+.ephoto-card{background:#0d1729;border:1.5px solid #2f6fae;border-radius:14px;padding:9px;display:flex;flex-direction:column;gap:8px;}
+.ephoto-main{display:flex;gap:9px;align-items:stretch;min-width:0;}
+.ephoto-thumb{width:74px;height:74px;flex:none;border-radius:10px;overflow:hidden;background:#f8fafc;border:1.5px solid #475569;display:flex;align-items:center;justify-content:center;}
+.ephoto-thumb img{width:100%;height:100%;object-fit:contain;display:block;background:#f8fafc;}
+.ephoto-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;justify-content:center;}
+.ephoto-label{font-size:12.5px;font-weight:900;color:#e0f2fe;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere;}
+.ephoto-label b{color:#fff;}
+.ephoto-label .auto{color:#7dd3fc;font-weight:800;white-space:nowrap;}
+.ephoto-btns{display:flex;gap:6px;}
+.ephoto-btn{flex:1;height:34px;border-radius:9px;font-size:13px;font-weight:900;white-space:nowrap;border:1.5px solid transparent;}
+.ephoto-btn.change{background:linear-gradient(135deg,#1d4ed8,#0284c7);border-color:#38bdf8;color:#fff;}
+.ephoto-btn.del{background:#2a1116;border-color:#7f1d1d;color:#fca5a5;}
+.ephoto-btn:active{transform:scale(.98);}
+.ephoto-inc{display:flex;align-items:center;gap:8px;background:#0b1324;border:1px solid #2b3a55;border-radius:10px;padding:8px 10px;font-size:13.5px;font-weight:900;color:#dbe6fb;cursor:pointer;}
+.ephoto-inc input{width:20px;height:20px;accent-color:#38bdf8;margin:0;flex:none;}
+.ephoto-inc .sub{margin-left:auto;font-size:11px;font-weight:700;color:#8fa6c8;white-space:nowrap;}
 
 /* ---------- 사진 카드 ---------- */
 .photo-card{padding:12px;gap:9px;}
@@ -262,7 +283,7 @@ input,textarea{font-family:inherit;}
     <div class="brand">
       <span class="logo">🛠️</span>
       <span>수리보고서</span>
-      <span class="ver">v9</span>
+      <span class="ver">v10</span>
     </div>
     <div class="topbtns">
       <button type="button" id="installBtn" class="tbtn hidden">📲 설치</button>
@@ -321,6 +342,8 @@ input,textarea{font-family:inherit;}
           <button type="button" class="chip" data-v="기타">기타</button>
         </div>
         <div class="chips ho" id="hoChips"></div>
+        <div class="eqphoto" id="equipPhotoBox"></div>
+        <input type="file" id="fileEquipPhoto" accept="image/*" hidden>
       </div>
 
       <div class="field">
@@ -499,7 +522,7 @@ var LS_AUTHOR = "dongshin_repair_author";
 var LS_VENDORS = "dongshin_repair_vendors";
 var VENDOR_MAX = 20;
 var DB_NAME = "dongshin_repair_reports";
-var DB_VER = 1;
+var DB_VER = 2; /* v10: equip_photos(설비 메인 사진) 스토어 추가 — v1의 reports·drafts는 그대로 보존 */
 
 function lsGet(k){ try { return localStorage.getItem(k) || ""; } catch(e){ return ""; } }
 function lsSet(k,v){ try { localStorage.setItem(k, v); } catch(e){} }
@@ -631,6 +654,8 @@ function openDB(){
       var db = req.result;
       if (!db.objectStoreNames.contains("reports")) db.createObjectStore("reports", { keyPath: "id" });
       if (!db.objectStoreNames.contains("drafts")) db.createObjectStore("drafts", { keyPath: "id" });
+      /* v10: 설비별 메인 사진(대표 사진) — 키 = 정규화된 설비명 */
+      if (!db.objectStoreNames.contains("equip_photos")) db.createObjectStore("equip_photos", { keyPath: "key" });
     };
     req.onsuccess = function(){ resolve(req.result); };
     req.onerror = function(){ reject(req.error); };
@@ -679,6 +704,30 @@ function idbDel(store, key){
 }
 
 /* =========================================================
+   1b. 설비 메인 사진 (v10)
+      equip_photos : 키 = 정규화된 설비명("5호기 턴테이블", "프레스 5호기")
+      앞뒤 공백 정리 + 연속 공백 1칸 · 800px JPEG q0.78 압축 저장
+   ========================================================= */
+function normEquipKey(name){
+  return String(name == null ? "" : name).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+}
+function getEquipPhoto(name){
+  var key = normEquipKey(name);
+  if (!key) return Promise.resolve(null);
+  return idbGet("equip_photos", key).catch(function(){ return null; });
+}
+function putEquipPhoto(name, data){
+  var key = normEquipKey(name);
+  if (!key) return Promise.reject(new Error("설비명이 비어 있어요"));
+  return idbPut("equip_photos", { key: key, equip: key, data: data, updatedAt: new Date().toISOString() });
+}
+function delEquipPhoto(name){
+  var key = normEquipKey(name);
+  if (!key) return Promise.resolve(false);
+  return idbDel("equip_photos", key).catch(function(){ return false; });
+}
+
+/* =========================================================
    2. 상태 · 폼
    ========================================================= */
 function blankState(){
@@ -688,6 +737,7 @@ function blankState(){
     equip: "", equipType: "프레스", cause: "", action: "", parts: "",
     repairType: "direct", vendor: "", schedDate: "", schedMemo: "", quote: "",
     testResult: "", testMemo: "", memo: "",
+    includeMainPhoto: true,
     before: [], after: []
   };
 }
@@ -724,6 +774,7 @@ function stateToRecord(){
     testResult: state.testResult || "",
     testMemo: (state.testMemo || "").trim(),
     memo: (state.memo || "").trim(),
+    includeMainPhoto: state.includeMainPhoto !== false,
     before: state.before.map(function(p){ return { id: p.id, cap: (p.cap || "").trim(), data: p.data }; }),
     after: state.after.map(function(p){ return { id: p.id, cap: (p.cap || "").trim(), data: p.data }; })
   };
@@ -795,6 +846,7 @@ function buildHoChips(){
         $("#fEquip").value = state.equip;
         syncHoChips();
         syncEquipTypeChips();
+        renderEquipPhoto();
         scheduleDraft();
         if (type === "기타"){ try { $("#fEquip").focus(); } catch(e){} }
       });
@@ -918,6 +970,7 @@ function fillForm(){
   syncRepairType();
   syncSchedChips();
   renderPhotos();
+  renderEquipPhoto();
   updateEditBanner();
 }
 
@@ -942,7 +995,8 @@ function loadImgEl(src){
     im.src = src;
   });
 }
-function compressImageFile(file){
+function compressImageFile(file, maxDim, quality){
+  var md = maxDim || 1200, q = (typeof quality === "number") ? quality : 0.80;
   return new Promise(function(res, rej){
     var fr = new FileReader();
     fr.onload = function(){ res(fr.result); };
@@ -953,7 +1007,7 @@ function compressImageFile(file){
   }).then(function(im){
     var w0 = im.naturalWidth || im.width, h0 = im.naturalHeight || im.height;
     if (!w0 || !h0) throw new Error("빈 이미지");
-    var s = Math.min(1, 1200 / Math.max(w0, h0));
+    var s = Math.min(1, md / Math.max(w0, h0));
     var w = Math.max(1, Math.round(w0 * s)), h = Math.max(1, Math.round(h0 * s));
     var c = document.createElement("canvas");
     c.width = w; c.height = h;
@@ -961,7 +1015,7 @@ function compressImageFile(file){
     x.fillStyle = "#ffffff"; x.fillRect(0, 0, w, h);
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
     x.drawImage(im, 0, 0, w, h);
-    return c.toDataURL("image/jpeg", 0.80); // maxDim 1200, q 0.80
+    return c.toDataURL("image/jpeg", q); // 기본 maxDim 1200, q 0.80 · 메인 사진은 800 / 0.78
   });
 }
 
@@ -1048,6 +1102,52 @@ function bindPhotoInputs(side){
     var p = state[side].find(function(x){ return x.id === id; });
     if (p){ p.cap = inp.value; scheduleDraft(); }
   });
+}
+
+/* =========================================================
+   3b. v10 설비 메인 사진 — 설비명 칸 아래 UI
+      · 설비명 없음 → 안내 한 줄
+      · 메인 사진 없음 → 점선 「📷 이 설비 메인 사진 등록」 버튼
+      · 있음 → 썸네일 + 「OO 설비 메인 사진 (자동 첨부)」 + 변경/삭제 + 「보고서에 포함」 토글
+      · 설비 칩·호기 칩을 바꾸면 즉시 그 설비의 메인 사진으로 갱신
+   ========================================================= */
+var eqPhotoSeq = 0;
+function renderEquipPhoto(){
+  var box = $("#equipPhotoBox");
+  if (!box) return;
+  var key = normEquipKey(state.equip || "");
+  var my = ++eqPhotoSeq;
+  if (!key){
+    box.innerHTML = '<div class="ephint" id="equipPhotoHint">설비명을 먼저 선택하거나 입력하면 이 설비의 메인 사진을 등록할 수 있어요</div>';
+    return;
+  }
+  getEquipPhoto(key).then(function(ph){
+    if (my !== eqPhotoSeq) return;
+    if (normEquipKey(state.equip || "") !== key) return;
+    var data = (ph && ph.data) ? ph.data : "";
+    if (!data){
+      box.innerHTML = '<button type="button" class="ephoto-add" id="btnEquipPhotoAdd">📷 이 설비 메인 사진 등록</button>';
+      return;
+    }
+    var on = state.includeMainPhoto !== false;
+    box.innerHTML =
+      '<div class="ephoto-card" id="equipPhotoCard">' +
+        '<div class="ephoto-main">' +
+          '<div class="ephoto-thumb"><img id="equipPhotoThumb" src="' + data + '" alt="설비 메인 사진"></div>' +
+          '<div class="ephoto-info">' +
+            '<div class="ephoto-label" id="equipPhotoLabel"><b>' + escHtml(key) + '</b> 설비 메인 사진 <span class="auto">(자동 첨부)</span></div>' +
+            '<div class="ephoto-btns">' +
+              '<button type="button" class="ephoto-btn change" id="btnEquipPhotoChange">변경</button>' +
+              '<button type="button" class="ephoto-btn del" id="btnEquipPhotoDel">삭제</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<label class="ephoto-inc" for="chkIncludeMainPhoto">' +
+          '<input type="checkbox" id="chkIncludeMainPhoto"' + (on ? ' checked' : '') + '>' +
+          '<span>보고서에 포함</span><span class="sub">기본 ON · 끄면 보고서에 빠져요</span>' +
+        '</label>' +
+      '</div>';
+  }).catch(function(){});
 }
 
 /* =========================================================
@@ -1190,6 +1290,7 @@ function loadRecordIntoForm(rec, opts){
     repairType: repairTypeOf(rec), vendor: rec.vendor || "",
     schedDate: rec.schedDate || rec.dueDate || "", schedMemo: rec.schedMemo || "", quote: rec.quote || rec.amount || "",
     testResult: rec.testResult || "", testMemo: rec.testMemo || "", memo: rec.memo || "",
+    includeMainPhoto: rec.includeMainPhoto !== false,
     before: (rec.before || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; }),
     after: (rec.after || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; })
   };
@@ -1385,6 +1486,7 @@ function renderDocPages(rec, mode){
   var pages = [];                // v7: 사진이 많아도 항상 딱 1장(긴 세로형)
   var cv = null, ctx = null, y = 0, H = A4H, S = 1.25;
   var GAP = 18;                  // 카드 사이 간격
+  var mainImg = null;            // v10: 설비 메인 사진 이미지 (있고 includeMainPhoto !== false일 때만 메타 카드 오른쪽에 자동 배치)
 
   /* 측정 전용 ctx — 글자 폭은 실제 글꼴로 재고, 그리기는 하지 않는다 */
   function makeDryCtx(){
@@ -1470,13 +1572,25 @@ function renderDocPages(rec, mode){
   }
 
   /* ---------- 2. 모던 메타 정보 카드 (수리 기간/작성일 · 작성자 · 설비명) ---------- */
+  /* v10: 해당 설비 메인 사진이 있고 「보고서에 포함」(includeMainPhoto !== false)이면
+     메타 카드 오른쪽 영역에 둥근 프레임(r=10 · #CBD5E1 테두리 · #F8FAFC 배경 · '설비 사진' 라벨)으로 자동 배치.
+     메인 사진이 없거나 포함 OFF이면 v9 메타 카드와 100% 동일(빈 여백 0px). */
   function metaCard(){
     var info = repairRangeInfo(rec);
-    var row1 = [
-      { label: info.label || "작성일", value: info.text || "－", size: 31, weight: 800, shrink: true, minSize: 21, frac: 0.50 },
-      { label: "작성자", value: (rec.author || "").trim() || "－", size: 29, weight: 700, frac: 0.22 },
-      { label: "설비명", value: (rec.equip || "").trim() || "－", size: 29, weight: 800, frac: 0.28 }
-    ];
+    var photoMode = !!mainImg;
+    var PH_W = 236, PH_PAD = 18, PH_RIGHT = 22, PH_GAP = 16;
+    var colTotal = photoMode ? (CW - PH_W - PH_RIGHT - PH_GAP) : CW;
+    var row1 = photoMode
+      ? [
+          { label: info.label || "작성일", value: info.text || "－", size: 29, weight: 800, shrink: true, minSize: 17, frac: 0.44 },
+          { label: "작성자", value: (rec.author || "").trim() || "－", size: 27, weight: 700, shrink: true, minSize: 17, frac: 0.27 },
+          { label: "설비명", value: (rec.equip || "").trim() || "－", size: 27, weight: 800, shrink: true, minSize: 17, frac: 0.29 }
+        ]
+      : [
+          { label: info.label || "작성일", value: info.text || "－", size: 31, weight: 800, shrink: true, minSize: 21, frac: 0.50 },
+          { label: "작성자", value: (rec.author || "").trim() || "－", size: 29, weight: 700, frac: 0.22 },
+          { label: "설비명", value: (rec.equip || "").trim() || "－", size: 29, weight: 800, frac: 0.28 }
+        ];
     var rows = [row1];
     if (mode === "detail"){
       rows.push([
@@ -1486,9 +1600,12 @@ function renderDocPages(rec, mode){
     }
     var padX = 26, cardTop = y, r = 16;
     var layouts = rows.map(function(cols){
-      var cells = [], maxH = 0;
-      cols.forEach(function(c){
-        var cw = Math.round(CW * c.frac);
+      var cells = [], maxH = 0, sumW = 0;
+      cols.forEach(function(c, ci){
+        var cw = (ci === cols.length - 1 && photoMode)
+          ? Math.max(1, colTotal - sumW)
+          : Math.round(colTotal * c.frac);
+        sumW += cw;
         var innerW = cw - padX * 2;
         setFont(ctx, 20, 800);
         var labelW = Math.ceil(ctx.measureText(c.label).width) + 24;
@@ -1510,8 +1627,9 @@ function renderDocPages(rec, mode){
       });
       return { cells: cells, h: Math.max(92, maxH) };
     });
-    var cardH = 0;
-    layouts.forEach(function(L){ cardH += L.h; });
+    var rowsH = 0;
+    layouts.forEach(function(L){ rowsH += L.h; });
+    var cardH = photoMode ? Math.max(rowsH, 240) : rowsH;
 
     // 카드 배경·연한 테두리
     rr(ctx, M, cardTop, CW, cardH, r);
@@ -1519,11 +1637,11 @@ function renderDocPages(rec, mode){
     ctx.strokeStyle = DC.cardBorder; ctx.lineWidth = 1.5;
     rr(ctx, M, cardTop, CW, cardH, r); ctx.stroke();
 
-    var ry = cardTop;
+    var ry = cardTop + (photoMode ? Math.round((cardH - rowsH) / 2) : 0);
     layouts.forEach(function(L, ri){
       if (ri > 0){
         ctx.strokeStyle = DC.softBorder; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(M + 20, ry); ctx.lineTo(M + CW - 20, ry); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(M + 20, ry); ctx.lineTo(M + (photoMode ? colTotal : CW) - 20, ry); ctx.stroke();
       }
       var cx = M;
       L.cells.forEach(function(cell, ci){
@@ -1551,6 +1669,33 @@ function renderDocPages(rec, mode){
       });
       ry += L.h;
     });
+
+    /* v10: 오른쪽 설비 메인 사진 프레임 (r=10 · #CBD5E1 · #F8FAFC · '설비 사진' 라벨) */
+    if (photoMode){
+      var fx = M + CW - PH_RIGHT - PH_W, fy = cardTop + PH_PAD, fw = PH_W, fh = cardH - PH_PAD * 2;
+      var lblH = 30, fr = 10;
+      ctx.save();
+      rr(ctx, fx, fy, fw, fh, fr); ctx.clip();
+      ctx.fillStyle = "#F8FAFC"; ctx.fillRect(fx, fy, fw, fh);
+      var ix = fx + 7, iy = fy + 7, iw = fw - 14, ih = fh - lblH - 14;
+      if (mainImg && mainImg.naturalWidth){
+        var ps = Math.min(iw / mainImg.naturalWidth, ih / mainImg.naturalHeight);
+        var dw = mainImg.naturalWidth * ps, dh = mainImg.naturalHeight * ps;
+        ctx.drawImage(mainImg, ix + (iw - dw) / 2, iy + (ih - dh) / 2, dw, dh);
+      }
+      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(fx, fy + fh - lblH, fw, lblH);
+      ctx.strokeStyle = DC.softBorder; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(fx, fy + fh - lblH); ctx.lineTo(fx + fw, fy + fh - lblH); ctx.stroke();
+      setFont(ctx, 19, 800);
+      ctx.fillStyle = "#475569";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ft(ctx, "설비 사진", fx + fw / 2, fy + fh - lblH / 2 + 1);
+      ctx.restore();
+      rr(ctx, fx, fy, fw, fh, fr);
+      ctx.strokeStyle = "#CBD5E1"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    }
+
     y = cardTop + cardH;
   }
 
@@ -1901,8 +2046,16 @@ function renderDocPages(rec, mode){
     });
   }
 
+  // v10: 해당 설비의 메인 사진을 먼저 불러온다 (보고서에 포함 OFF · 미등록이면 불러오지 않음 → v9 카드 그대로)
+  var pre = Promise.resolve();
+  if (rec && rec.includeMainPhoto !== false && (rec.equip || "").trim()){
+    pre = getEquipPhoto(rec.equip).then(function(ph){
+      return (ph && ph.data) ? loadPhoto(ph.data) : null;
+    }).then(function(im){ mainImg = im || null; }).catch(function(){ mainImg = null; });
+  }
+
   // 1차(측정): 페이지 분할 없이 내용이 끝나는 높이를 잰다
-  return drawAll(true).then(function(contentBottom){
+  return pre.then(function(){ return drawAll(true); }).then(function(contentBottom){
     // 사진이 1~2장이면 기존 A4 비율(1240×1754) 그대로, 넘치면 필요한 만큼만 세로로 늘린다
     H = Math.max(A4H, Math.ceil(contentBottom + FOOT_H));
     // iOS Safari 한계(maxHeight <= 10000px) 안에 들어오게 배율 자동 조정 (기본 1.25배)
@@ -2188,6 +2341,7 @@ function restoreDraft(){
       repairType: repairTypeOf(d), vendor: d.vendor || "",
       schedDate: d.schedDate || d.dueDate || "", schedMemo: d.schedMemo || "", quote: d.quote || d.amount || "",
       testResult: d.testResult || "", testMemo: d.testMemo || "", memo: d.memo || "",
+      includeMainPhoto: d.includeMainPhoto !== false,
       before: (d.before || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; }),
       after: (d.after || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; })
     };
@@ -2215,6 +2369,7 @@ function bindEvents(){
         else if (state.equipType !== "기타") state.equipType = "";
         syncHoChips();
         syncEquipTypeChips();
+        renderEquipPhoto();
       }
       if (key === "schedMemo") syncSchedChips();
       if (key === "date") {
@@ -2252,6 +2407,7 @@ function bindEvents(){
         if (parsed){ state.equip = ""; inp.value = ""; }
         syncHoChips();
         syncEquipTypeChips();
+        renderEquipPhoto();
         scheduleDraft();
         try { inp.focus(); } catch(e){}
         return;
@@ -2262,6 +2418,7 @@ function bindEvents(){
       inp.value = state.equip;
       syncHoChips();
       syncEquipTypeChips();
+      renderEquipPhoto();
       scheduleDraft();
     });
   });
@@ -2383,6 +2540,47 @@ function bindEvents(){
   // 사진 입력
   bindPhotoInputs("before");
   bindPhotoInputs("after");
+
+  // v10: 설비 메인 사진 — 등록/변경(파일 선택) · 삭제(confirm 없이 즉시 + 토스트) · 보고서에 포함 토글
+  var eqBox = $("#equipPhotoBox"), eqFile = $("#fileEquipPhoto");
+  eqBox.addEventListener("click", function(ev){
+    var pick = ev.target.closest("#btnEquipPhotoAdd, #btnEquipPhotoChange");
+    if (pick){ try { eqFile.click(); } catch(e){} return; }
+    var del = ev.target.closest("#btnEquipPhotoDel");
+    if (del){
+      var dkey = normEquipKey(state.equip || "");
+      if (!dkey) return;
+      delEquipPhoto(dkey).then(function(){
+        toast(dkey + " 설비 메인 사진을 삭제했어요", 2200);
+        renderEquipPhoto();
+      }).catch(function(){ toast("메인 사진을 삭제하지 못했어요", 2400); });
+    }
+  });
+  eqBox.addEventListener("change", function(ev){
+    if (ev.target && ev.target.id === "chkIncludeMainPhoto"){
+      state.includeMainPhoto = !!ev.target.checked;
+      toast(state.includeMainPhoto ? "보고서에 메인 사진을 포함해요" : "보고서에 메인 사진을 넣지 않아요", 1900);
+      scheduleDraft();
+    }
+  });
+  eqFile.addEventListener("change", function(ev){
+    var f = ev.target.files && ev.target.files[0];
+    var key = normEquipKey(state.equip || "");
+    ev.target.value = "";
+    if (!f || !key) return;
+    showBusy("설비 메인 사진 저장 중…");
+    compressImageFile(f, 800, 0.78).then(function(data){
+      return putEquipPhoto(key, data);
+    }).then(function(){
+      hideBusy();
+      if (normEquipKey(state.equip || "") === key) renderEquipPhoto();
+      toast(key + " 설비 메인 사진 등록됨 · 보고서에 자동 첨부돼요", 2600);
+    }).catch(function(e){
+      hideBusy();
+      console.warn("설비 메인 사진 저장 실패", e);
+      toast("메인 사진을 저장하지 못했어요 · 다른 사진으로 다시 시도해 주세요", 3200);
+    });
+  });
 
   // 탭
   $("#tabBtnWrite").addEventListener("click", function(){
