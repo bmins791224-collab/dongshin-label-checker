@@ -73,7 +73,7 @@ input,textarea{font-family:inherit;}
 .chip[data-v="부품 대기"].on{background:linear-gradient(135deg,#1d4ed8,#3b82f6);border-color:#60a5fa;}
 .chip[data-v="재발생"].on,.chip[data-v="수리 불가"].on{background:linear-gradient(135deg,#b91c1c,#ef4444);border-color:#f87171;}
 
-/* ---------- 수리 구분 칩 (직접 수리 / 업체 의뢰) ---------- */
+/* ---------- 수리 구분 칩 (사내 수리 / 업체 의뢰) ---------- */
 .rtchips{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
 .rtchip{height:54px;border-radius:14px;background:#0d1729;border:1.5px solid #334a6e;font-size:16.5px;font-weight:900;color:#cbd8ee;display:flex;align-items:center;justify-content:center;gap:5px;letter-spacing:-.4px;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.25);}
 .rtchip:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25);}
@@ -204,7 +204,7 @@ input,textarea{font-family:inherit;}
     <div class="brand">
       <span class="logo">🛠️</span>
       <span>수리보고서</span>
-      <span class="ver">v2</span>
+      <span class="ver">v3</span>
     </div>
     <div class="topbtns">
       <button type="button" id="installBtn" class="tbtn hidden">📲 설치</button>
@@ -242,9 +242,9 @@ input,textarea{font-family:inherit;}
       </div>
 
       <div class="field">
-        <span>수리 구분 <small>직접 수리 또는 업체 의뢰 선택</small></span>
+        <span>수리 구분 <small>사내 수리 또는 업체 의뢰 선택</small></span>
         <div class="rtchips" id="repairTypeChips">
-          <button type="button" class="rtchip on" data-v="direct" id="rtDirect">🔧 직접 수리</button>
+          <button type="button" class="rtchip on" data-v="direct" id="rtDirect">🔧 사내 수리</button>
           <button type="button" class="rtchip" data-v="vendor" id="rtVendor">🏢 업체 의뢰</button>
         </div>
       </div>
@@ -791,7 +791,7 @@ function refreshHistory(){
           .filter(Boolean).join(" · ") || "업체 의뢰";
       }
       return '<article class="hcard" data-id="' + escHtml(r.id) + '">' +
-        '<div class="htop"><span class="htype ' + rt + '">' + (rt === "vendor" ? "업체" : "직접") + '</span>' +
+        '<div class="htop"><span class="htype ' + rt + '">' + (rt === "vendor" ? "업체" : "사내") + '</span>' +
         '<div class="hequip">' + escHtml(r.equip || "설비명 없음") + '</div>' +
         (st ? '<span class="hres ' + st.cls + '">' + st.icon + ' ' + escHtml(r.testResult) + '</span>' : '') + '</div>' +
         '<div class="hsub">' + sub + '</div>' +
@@ -1056,14 +1056,14 @@ function renderDocPages(rec, mode){
     y += h;
   }
 
-  /* ---- 설비명 + 수리 구분 배지 (직접 수리=파랑 / 업체 의뢰=주황) ---- */
+  /* ---- 설비명 + 수리 구분 배지 (사내 수리=파랑 / 업체 의뢰=주황) ---- */
   function equipRow(){
     var isVendor = repairTypeOf(rec) === "vendor";
     var equipTxt = (rec.equip && String(rec.equip).trim()) ? String(rec.equip) : "－";
     var emptyEquip = equipTxt === "－";
     var bt = isVendor
       ? { bg: "#ffedd5", bd: "#ea580c", fg: "#9a3412", txt: "🏢 업체 의뢰" }
-      : { bg: "#dbeafe", bd: "#2563eb", fg: "#1e40af", txt: "🔧 직접 수리" };
+      : { bg: "#dbeafe", bd: "#2563eb", fg: "#1e40af", txt: "🔧 사내 수리" };
     setFont(ctx, 25, 800);
     var badgeW = ctx.measureText(bt.txt).width + 40;
     var badgeH = 48;
@@ -1618,7 +1618,7 @@ function bindEvents(){
   $("#fQuote").addEventListener("input", updateQuoteHint);
   $("#fQuote").addEventListener("blur", normalizeQuote);
 
-  // 수리 구분 칩 (직접 수리 / 업체 의뢰)
+  // 수리 구분 칩 (사내 수리 / 업체 의뢰)
   $$("#repairTypeChips .rtchip").forEach(function(b){
     b.addEventListener("click", function(){
       state.repairType = b.dataset.v === "vendor" ? "vendor" : "direct";
