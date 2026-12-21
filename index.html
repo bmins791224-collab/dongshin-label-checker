@@ -98,7 +98,7 @@ input{font-family:inherit;}
 .datewarn .ico{font-size:17px;flex:none;}
 @keyframes warnpulse{0%{box-shadow:0 0 6px rgba(239,68,68,.35);}100%{box-shadow:0 0 20px rgba(239,68,68,.85);}}
 
-/* ---------- 릴 번호 범위 (선택 · 비우면 수량·BOX번호로 자동 계산) ---------- */
+/* ---------- 릴 번호 범위 (선택 · 비우면 BOX 끝번호 자동 검사) ---------- */
 .reel-range{display:flex;flex-direction:column;align-items:stretch;gap:4px;background:#0e1830;border:1.5px solid var(--line);border-radius:13px;padding:5px 8px 6px;}
 .reel-range.on{border-color:#0ea5e9;background:#0c1c34;box-shadow:0 0 0 2px rgba(56,189,248,.18);}
 .reel-range .rr-row{display:flex;align-items:center;gap:6px;min-width:0;}
@@ -300,7 +300,7 @@ input{font-family:inherit;}
 <body>
 <div id="app">
   <header class="topbar">
-    <div class="brand"><span class="logo">✓</span><span>라벨 일치 검사</span><span class="ver">v5</span></div>
+    <div class="brand"><span class="logo">✓</span><span>라벨 일치 검사</span><span class="ver">v6</span></div>
     <div class="topbtns">
       <button id="btnHistory" class="tbtn">📥 이력(CSV)</button>
       <button id="btnSettings" class="tbtn">⚙ 설정</button>
@@ -338,7 +338,7 @@ input{font-family:inherit;}
         <span class="rr-tilde">~</span>
         <input id="inReelMax" type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="끝" autocomplete="off" aria-label="릴 번호 끝">
       </div>
-      <div class="rr-hint" id="reelHint">비워 두면 수량·BOX번호로 <b>자동 계산</b> (예: 0004 → 19~24)</div>
+      <div class="rr-hint" id="reelHint">비워 두면 <b>BOX 끝번호 자동 검사</b> (예: Box 0005 → 0030만 OK)</div>
     </div>
     <button id="btnCamBase" class="cam-btn base">📷 찍기 · ① 기준 라벨</button>
     <input id="inReaderBase" class="reader" type="text" placeholder="🔫 리더기로 ① 기준 라벨 스캔 후 Enter" autocomplete="off" enterkeyhint="done">
@@ -674,6 +674,33 @@ function validateBarcodeDate(label) {
   }
   return { applicable: true, ok: true, raw: raw, reason: "", code: "ok" };
 }
+/* ---------------- 🗓 12D 제조일 ↔ 1T(LOT) 날짜 일치 검증 (v6) ----------------
+   동신 LOT 앞 5자리: YY + 월1(1~9, A=10, B=11, C=12) + DD (예: 26C2117D3D → 2026-12-21)
+   · 12D가 유효한 8자리 날짜이고 LOT가 동신 패턴일 때 둘의 날짜가 같아야 정상.
+   · 다르면 NG (12D·LOT 날짜 불일치). 12D 형식 불량은 v5 형식 검증에서 처리. */
+const LOT_DATE_RE = /^(\d{2})([1-9A-C])(\d{2})\d{2}[A-Z]\d[A-Z]$/i;
+function lotDateFromLot(lot) {
+  const m = String(lot || "").trim().match(LOT_DATE_RE);
+  if (!m) return "";
+  const yy = m[1], mc = m[2].toUpperCase(), dd = m[3];
+  const mm = /[0-9]/.test(mc) ? Number(mc) : (10 + (mc.charCodeAt(0) - 65)); // A=10 · B=11 · C=12
+  return "20" + yy + pad2(mm) + dd;
+}
+/* 반환: { applicable, ok, dateRaw, lotDate, reason }
+   · applicable=false → 12D가 유효한 8자리 날짜가 아니거나 LOT가 동신 패턴이 아님(생략)
+   · ok=false → 12D 날짜와 LOT 날짜가 다름 */
+function validateLotDate(label) {
+  const l = label || {};
+  const dv = validateBarcodeDate(l);
+  if (!dv.applicable || !dv.ok) return { applicable: false, ok: true, dateRaw: dv.raw || "", lotDate: "", reason: "" };
+  const lotDate = lotDateFromLot(l.lot);
+  if (!lotDate) return { applicable: false, ok: true, dateRaw: dv.raw, lotDate: "", reason: "" };
+  if (lotDate !== String(dv.raw)) {
+    return { applicable: true, ok: false, dateRaw: dv.raw, lotDate: lotDate,
+             reason: "12D·LOT 날짜 불일치 (12D " + fmtDate(dv.raw) + " · LOT " + fmtDate(lotDate) + ")" };
+  }
+  return { applicable: true, ok: true, dateRaw: dv.raw, lotDate: lotDate, reason: "" };
+}
 function toast(msg, err) {
   const t = $("toast");
   t.textContent = msg;
@@ -867,12 +894,13 @@ function padRng2(n) {
   return s.length >= 2 ? s : "0" + s;
 }
 
-/* ---------------- 🤖 릴 번호 범위 자동 계산 (2026-12-21 현장 실사진으로 확인) ----------------
-   · BOX 수량 ÷ 보빈 수량 = BOX당 릴 수 (예: 66,000 ÷ 11,000 = 6)
-   · Box/Reel# 0004 → (4-1)*6+1 ~ 4*6 = 19~24
-   · 보빈 0030 → Box 0005용(25~30) → 19~24 밖 → 🚨 NG
+/* ---------------- 🤖 끝번호 자동 판정 (v6 · 2026-12-21 현장 확인) ----------------
+   · BOX 수량 ÷ 보빈 수량 = BOX당 릴 수 (예: 90,000 ÷ 15,000 = 6)
+   · Box/Reel# 0005 → 시작 (5-1)*6+1 = 25 ~ 끝 5*6 = 30 → 화면에는 25~30 참고 표시
+   · v6 판정: 그 BOX의 "끝번호"(Box 0005 → 0030) 딱 1장만 OK. 0025~0029 는 🚨 NG (끝번호 아님)
+   · 보빈 0013(Box 0003용)·0030(Box 0005용)처럼 범위 밖 → 🚨 NG (끝번호·범위 벗어남)
    · 수량이 같으면(5,000 == 5,000) 자동 계산하지 않고 품번·LOT만 판정
-   · 수동 입력칸에 값이 하나라도 있으면 수동 범위가 우선 */
+   · 수동 입력칸에 값이 하나라도 있으면 수동 범위가 우선 (기존 그대로) */
 function autoReelRangeInfo(base, cmp) {
   if (!base || !cmp) return null;
   const toInt = v => { const d = String(v == null ? "" : v).replace(/[^0-9]/g, ""); return d ? parseInt(d, 10) : NaN; };
@@ -887,8 +915,10 @@ function autoReelRangeInfo(base, cmp) {
   const lo = (boxNum - 1) * reelsPerBox + 1, hi = boxNum * reelsPerBox;
   const text = padRng2(lo) + "~" + padRng2(hi);
   const boxText = "Box " + padReel4(boxNum);
-  return { lo: lo, hi: hi, text: text, auto: true, boxNum: boxNum, reelsPerBox: reelsPerBox,
-           boxText: boxText, label: boxText + " 자동 " + text };
+  const endDisp = padReel4(hi);
+  return { lo: lo, hi: hi, endNum: hi, endDisp: endDisp, text: text, auto: true, boxNum: boxNum,
+           reelsPerBox: reelsPerBox, boxText: boxText,
+           label: boxText + " 끝 " + endDisp + " (" + text + ")" };
 }
 function effectiveReelRange(base, cmp) {
   const manual = reelRangeInfo();
@@ -896,15 +926,22 @@ function effectiveReelRange(base, cmp) {
   return autoReelRangeInfo(base, cmp);
 }
 function reelRangeLabel(rr) { return !rr ? "" : (rr.auto ? rr.label : rr.text); }
+/* v6 자동 판정 요약 — "끝번호 0030 (Box 0005 · 25~30)" */
+function autoReelSummaryFromLabel(r) {
+  const m = String(r || "").trim().match(/^Box\s+(\d+)\s+끝\s+(\d+)\s+\((\d+~\d+)\)$/);
+  return m ? ("끝번호 " + m[2] + " (Box " + m[1] + " · " + m[3] + ")") : String(r || "");
+}
 function reelSummaryFrom(cmpBin, rr) {
   if (!rr) return "";
+  if (rr.auto) return "끝번호 " + padReel4(rr.endNum != null ? rr.endNum : rr.hi) + " (" + rr.boxText + " · " + rr.text + ")";
   const r = reelRangeLabel(rr);
-  return "릴 " + padReel4(reelNumber(cmpBin)) + " (" + (rr.auto ? r : "기준 " + r) + ")";
+  return "릴 " + padReel4(reelNumber(cmpBin)) + " (기준 " + r + ")";
 }
 function reelSummary(entry) {
   if (!entry || !String(entry.reelRange || "").trim()) return "";
   const r = String(entry.reelRange).trim();
-  return "릴 " + padReel4(reelNumber(entry.cmpBin)) + " (" + (entry.reelAuto ? r : "기준 " + r) + ")";
+  if (entry.reelAuto) return autoReelSummaryFromLabel(r);
+  return "릴 " + padReel4(reelNumber(entry.cmpBin)) + " (기준 " + r + ")";
 }
 function syncReelInputs() {
   try {
@@ -1285,7 +1322,7 @@ function drawComboCanvas(e, refImg, cmpImg) {
   let sx = Math.round((W - totalW) / 2);
   for (const [txt, col] of segs) { ctx.fillStyle = col; ctx.fillText(txt, sx, line2Y); sx += ctx.measureText(txt).width; }
 
-  // 릴 번호 범위(수동 또는 자동) — 예: 릴 0030 (기준 19~24) / 릴 0021 (Box 0004 자동 19~24)
+  // 릴 번호(수동 또는 v6 끝번호 자동) — 예: 릴 0030 (기준 25~35) / 끝번호 0030 (Box 0005 · 25~30)
   if (reelRange) {
     const lr = reelSummary(e);
     fitCanvasFont(ctx, lr, innerW, 900, 44, 24);
@@ -1530,8 +1567,13 @@ function renderBase() {
     const cb0 = $("cardBase"); if (cb0) cb0.classList.remove("datebad");
   } else {
     // 📅 v5 — ① 기준 라벨 바코드 날짜 형식 검증: 불량이면 카드에 바로 빨간 경보
+    // 🗓 v6 — ① 기준 라벨 12D 날짜 ↔ 1T LOT 날짜 불일치도 즉시 빨간 경보
     const dv = validateBarcodeDate(b);
-    const dateBad = dv.applicable && !dv.ok;
+    const lv = validateLotDate(b);
+    const fmtBad = dv.applicable && !dv.ok;
+    const lotBad = lv.applicable && !lv.ok;
+    const dateBad = fmtBad || lotBad;
+    const warnReason = fmtBad ? dv.reason : (lotBad ? lv.reason : "");
     const rawDate = String(b.date_raw != null && b.date_raw !== "" ? b.date_raw : (b.date || ""));
     const itemLbl = b.type === "molex" ? "품번" : "코드";
     box.innerHTML =
@@ -1541,10 +1583,10 @@ function renderBase() {
         '<div class="bi-cell"><div class="k">수량</div><div class="v">' + (b.qty ? esc(fmtNum(b.qty)) : "—") + '</div></div>' +
         '<div class="bi-cell"><div class="k">BOX(릴)</div><div class="v">' + esc(b.bin || "—") + '</div></div>' +
       '</div>' +
-      (rawDate ? '<div class="bi-meta' + (dateBad ? " bad" : "") + '">제조일 ' + esc(fmtDate(rawDate)) + (dateBad ? " · ⚠ 형식 불량" : "") + (b.country ? " · " + esc(b.country) : "") + '</div>' : "");
+      (rawDate ? '<div class="bi-meta' + (dateBad ? " bad" : "") + '">제조일 ' + esc(fmtDate(rawDate)) + (fmtBad ? " · ⚠ 형식 불량" : (lotBad ? " · ⚠ 12D·LOT 불일치" : "")) + (b.country ? " · " + esc(b.country) : "") + '</div>' : "");
     if (warn) {
       if (dateBad) {
-        warn.innerHTML = '<span class="ico">⚠</span><span>① 기준 라벨 ' + esc(dv.reason) + ' — 이 라벨은 ② 비교 시 NG 처리됩니다</span>';
+        warn.innerHTML = '<span class="ico">⚠</span><span>① 기준 라벨 ' + esc(warnReason) + ' — 이 라벨은 ② 비교 시 NG 처리됩니다</span>';
         warn.classList.remove("hidden");
       } else {
         warn.classList.add("hidden"); warn.innerHTML = "";
@@ -1593,9 +1635,13 @@ function handleRaw(kind, raw, source, photoFile) {
     saveState();
     renderBase();
     const dv = validateBarcodeDate(rec);
-    if (dv.applicable && !dv.ok) {
-      setStatus("⚠ ① 기준 라벨 " + dv.reason + " — ② 비교 시 NG 처리됩니다", "err");
-      toast("⚠ 기준 라벨 바코드 날짜 불량: " + (dv.raw || "없음"), true);
+    const lv = validateLotDate(rec);
+    const baseFmtBad = dv.applicable && !dv.ok;
+    const baseLotBad = lv.applicable && !lv.ok;
+    if (baseFmtBad || baseLotBad) {
+      const reason = baseFmtBad ? dv.reason : lv.reason;
+      setStatus("⚠ ① 기준 라벨 " + reason + " — ② 비교 시 NG 처리됩니다", "err");
+      toast("⚠ 기준 라벨 " + (baseFmtBad ? ("바코드 날짜 불량: " + (dv.raw || "없음")) : lv.reason), true);
     } else {
       setStatus("① 기준 라벨 고정 완료 — 이제 ② 비교 라벨을 찍으세요", "ok");
       toast("① 기준 라벨 고정 · 품번 " + (rec.item_code || "—") + " · LOT " + (rec.lot || "—") + (autoP ? " · 🏭 " + autoP : ""));
@@ -1630,23 +1676,36 @@ function judgeAndShow(cmp, source, photoFile) {
   const lotEq = lotEqual(base.lot, cmp.lot);
   const qtyEq = qtyEqual(base.qty, cmp.qty);
   const bothEmpty = (a, b) => !String(a || "").trim() && !String(b || "").trim();
-  // 🔢 릴 번호 범위 — 수동 입력이 있으면 수동, 둘 다 비어 있으면 수량·BOX번호로 자동 계산
+  // 🔢 릴 번호 — 수동 입력이 있으면 수동 범위, 둘 다 비어 있으면 BOX 끝번호 자동 판정 (v6)
+  //    v6 자동: Box 0005 → 끝번호 0030 딱 1장만 OK. 앞 번호(0025~0029)는 NG(끝번호 아님), 범위 밖은 NG
   //    (자동 계산도 해당 안 되면 기존처럼 품번·LOT만 판정)
   const rr = effectiveReelRange(base, cmp);
   const cmpReelNo = reelNumber(cmp.bin);
-  let reelEqual = false, reelReason = "";
+  let reelEqual = false, reelReason = "", reelChip = "";
   if (rr) {
-    reelEqual = cmpReelNo != null && cmpReelNo >= rr.lo && cmpReelNo <= rr.hi;
     if (rr.auto) {
+      const endDisp = padReel4(rr.hi);
+      reelEqual = cmpReelNo != null && cmpReelNo === rr.hi;
       if (cmpReelNo == null) {
-        reelReason = "릴 번호 없음 · " + rr.boxText + " 기준 " + rr.text;
+        reelReason = "릴 번호 없음 · " + rr.boxText + " 끝번호 " + endDisp + " 필요";
+        reelChip = "릴 번호 없음";
       } else if (!reelEqual) {
-        const actualBox = Math.max(1, Math.ceil(cmpReelNo / rr.reelsPerBox));
         const reelDisp = padReel4(cmpReelNo);
-        reelReason = "릴 번호 범위 벗어남 (" + reelDisp + " · " + rr.boxText + " 기준 " + rr.text +
-                     " · " + reelDisp + "은 Box " + padReel4(actualBox) + "용)";
+        if (cmpReelNo >= rr.lo && cmpReelNo < rr.hi) {
+          reelReason = "끝번호 아님 (" + reelDisp + " · " + rr.boxText + " 끝번호 " + endDisp + " 필요)";
+          reelChip = "끝번호 아님";
+        } else {
+          const actualBox = Math.max(1, Math.ceil(cmpReelNo / rr.reelsPerBox));
+          reelReason = "끝번호·범위 벗어남 (" + reelDisp + " · " + rr.boxText + " 끝번호 " + endDisp + " 필요 · " +
+                       reelDisp + "은 Box " + padReel4(actualBox) + "용)";
+          reelChip = "끝번호 불일치";
+        }
+      } else {
+        reelChip = "끝번호 일치";
       }
     } else {
+      reelEqual = cmpReelNo != null && cmpReelNo >= rr.lo && cmpReelNo <= rr.hi;
+      reelChip = reelEqual ? "릴 범위 일치" : "릴 범위 벗어남";
       if (cmpReelNo == null) reelReason = "릴 번호 없음 (기준 " + rr.text + ")";
       else if (!reelEqual) reelReason = "릴 번호 범위 벗어남 (" + (cmp.bin || "—") + " · 기준 " + rr.text + ")";
     }
@@ -1661,28 +1720,51 @@ function judgeAndShow(cmp, source, photoFile) {
     { key: "box", label: "BOX(릴)", judged: false, equal: normLot(base.bin) === normLot(cmp.bin) && !!normLot(base.bin), neutral: false,
       dispA: base.bin || "—", dispB: cmp.bin || "—" }
   ];
-  if (rr) rows.push({ key: "reel", label: rr.auto ? "릴 자동" : "릴 범위", judged: true, equal: reelEqual, neutral: false,
-    dispA: reelRangeLabel(rr), dispB: padReel4(reelNumber(cmp.bin)), reason: reelReason, auto: !!rr.auto });
+  if (rr) rows.push({ key: "reel", label: rr.auto ? "끝번호 자동" : "릴 범위", judged: true, equal: reelEqual, neutral: false,
+    dispA: reelRangeLabel(rr), dispB: padReel4(reelNumber(cmp.bin)), reason: reelReason, auto: !!rr.auto, chip: reelChip });
   // 📅 v5 — 바코드 12D 제조일 형식 검증 (① 기준 · ② 비교 모두)
+  // 📅 v6 — 둘 다 유효한 12D 8자리 날짜면 기준·비교 날짜가 같은지도 비교 (다르면 NG · 날짜 불일치)
   const dvBase = validateBarcodeDate(base);
   const dvCmp = validateBarcodeDate(cmp);
   const dateBadBase = dvBase.applicable && !dvBase.ok;
   const dateBadCmp = dvCmp.applicable && !dvCmp.ok;
+  const dateBothOk = dvBase.applicable && dvBase.ok && dvCmp.applicable && dvCmp.ok;
+  const dateMismatch = dateBothOk && String(dvBase.raw) !== String(dvCmp.raw);
   const dateApplicable = dvBase.applicable || dvCmp.applicable;
   const dateReasons = [];
   if (dateBadCmp) dateReasons.push(dvCmp.reason);
   if (dateBadBase) dateReasons.push("기준 라벨 · " + dvBase.reason);
+  if (dateMismatch) dateReasons.push("바코드 날짜 불일치 (기준 " + fmtDate(dvBase.raw) + " · 비교 " + fmtDate(dvCmp.raw) + ")");
+  // 🗓 v6 — 12D 제조일 ↔ 1T(LOT) 날짜 일치 검증 (① 기준 · ② 비교 각각)
+  const lvBase = validateLotDate(base);
+  const lvCmp = validateLotDate(cmp);
+  const lotDateBadBase = lvBase.applicable && !lvBase.ok;
+  const lotDateBadCmp = lvCmp.applicable && !lvCmp.ok;
+  const lotDateReasons = [];
+  if (lotDateBadCmp) lotDateReasons.push(lvCmp.reason);
+  if (lotDateBadBase) lotDateReasons.push("기준 라벨 · " + lvBase.reason);
   if (dateApplicable) {
     if (dateBadCmp || dateBadBase) {
       rows.push({ key: "date", label: (dateBadBase && !dateBadCmp) ? "날짜(①)" : "날짜 형식",
         judged: true, equal: false, neutral: false, badText: "불량", dateBad: true,
         dispA: "숫자 8자리", dispB: dateBadCmp ? (dvCmp.raw || "—") : (dvBase.raw || "—"),
         reason: dateReasons.join(", ") });
+    } else if (dateMismatch) {
+      rows.push({ key: "date", label: "날짜 형식", judged: true, equal: false, neutral: false,
+        badText: "다름", dateMismatch: true, chip: "날짜 불일치",
+        dispA: fmtDate(dvBase.raw), dispB: fmtDate(dvCmp.raw),
+        reason: "바코드 날짜 불일치 (기준 " + fmtDate(dvBase.raw) + " · 비교 " + fmtDate(dvCmp.raw) + ")" });
     } else {
       const shown = dvCmp.applicable ? dvCmp.raw : dvBase.raw;
       rows.push({ key: "date", label: "날짜 형식", judged: true, equal: true, neutral: false,
         dispA: "숫자 8자리", dispB: fmtDate(shown) || "—" });
     }
+  }
+  if (lotDateBadBase || lotDateBadCmp) {
+    const pairTxt = lv => (lv.dateRaw ? ("12D " + fmtDate(lv.dateRaw) + " · LOT " + fmtDate(lv.lotDate)) : "—");
+    rows.push({ key: "lotdate", label: "12D·LOT 날짜", judged: true, equal: false, neutral: false,
+      badText: "다름", lotDateBad: true, chip: "12D·LOT 불일치",
+      dispA: pairTxt(lvBase), dispB: pairTxt(lvCmp), reason: lotDateReasons.join(", ") });
   }
   const badRows = rows.filter(r => r.judged && !r.equal);
   const ok = badRows.length === 0;
@@ -1704,7 +1786,8 @@ function judgeAndShow(cmp, source, photoFile) {
     baseBin: base.bin || "", cmpBin: cmp.bin || "",
     baseDate: String(base.date_raw != null && base.date_raw !== "" ? base.date_raw : (base.date || "")),
     cmpDate: String(cmp.date_raw != null && cmp.date_raw !== "" ? cmp.date_raw : (cmp.date || "")),
-    dateBad: !!(dateBadBase || dateBadCmp), dateReason: dateReasons.join(", "),
+    dateBad: !!(dateBadBase || dateBadCmp), dateMismatch: !!dateMismatch, dateReason: dateReasons.join(", "),
+    lotDateBad: !!(lotDateBadBase || lotDateBadCmp), lotDateReason: lotDateReasons.join(", "),
     reelRange: rr ? reelRangeLabel(rr) : "", reelAuto: !!(rr && rr.auto), reelPass: rr ? reelEqual : null,
     note: note,
     hasPhotos: 0
@@ -1756,8 +1839,8 @@ function showResult(ok, rows, badRows, note, time, rr, cmpBin) {
     : badRows.map(r => r.reason || (r.label + " 다름")).join(" · ") + " — 혼입 주의! 격리 후 확인하세요";
 
   const chips = ok
-    ? rows.filter(r => r.judged && !r.neutral).map(r => '<span class="chip good">' + esc(r.label) + ' 일치</span>').join("")
-    : badRows.map(r => '<span class="chip bad">' + esc(r.key === "reel" ? "릴 범위 벗어남" : (r.key === "date" ? (r.reason || "날짜 형식 불량") : r.label + " 다름")) + '</span>').join("");
+    ? rows.filter(r => r.judged && !r.neutral).map(r => '<span class="chip good">' + esc(r.chip || (r.label + " 일치")) + '</span>').join("")
+    : badRows.map(r => '<span class="chip bad">' + esc(r.chip || (r.key === "date" ? (r.reason || "날짜 형식 불량") : r.label + " 다름")) + '</span>').join("");
   $("resChips").innerHTML = chips;
 
   let html = '<div class="tr head"><div class="k">항목</div><div>기준</div><div>비교</div><div>결과</div></div>';
@@ -1772,7 +1855,7 @@ function showResult(ok, rows, badRows, note, time, rr, cmpBin) {
   $("resTable").innerHTML = html;
 
   const w = String(state.worker || "").trim(), p = String(state.press || "").trim();
-  const dateMeta = badRows.filter(r => r.key === "date").map(r => r.reason).join(", ");
+  const dateMeta = badRows.filter(r => r.key === "date" || r.key === "lotdate").map(r => r.reason).join(", ");
   $("resMeta").textContent = "시각 " + time.slice(11) + " · 작업자 " + (w || "—") + " · 호기 " + (p || "—") +
     (p && pressAutoNow ? "(LOT 자동)" : "") +
     (reelSum ? " · " + reelSum : "") +
@@ -2020,6 +2103,17 @@ function downloadCsv() {
   setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 5000);
   toast("📥 CSV 내려받기: " + name);
 }
+function reelStateText(r) {
+  if (!r) return "";
+  if (r.reelAuto) {
+    if (r.reelPass !== false) return "끝번호 일치";
+    const n = String(r.note || "");
+    if (n.indexOf("끝번호 아님") === 0) return "끝번호 아님";
+    if (n.indexOf("릴 번호 없음") === 0) return "릴 번호 없음";
+    return "끝번호 불일치";
+  }
+  return r.reelPass === false ? "범위 벗어남" : "범위 안";
+}
 function renderHistory() {
   const h = state.history;
   $("histCount").textContent = h.length + "건";
@@ -2036,8 +2130,10 @@ function renderHistory() {
       '<span class="hopen">›</span></div>' +
       '<div class="sub">기준 LOT ' + esc(r.baseLot || "—") + ' · 수량 ' + (r.baseQty ? esc(fmtNum(r.baseQty)) : "—") + '</div>' +
       '<div class="sub">비교 품번 ' + esc(r.cmpItem || "—") + ' · 비교 LOT ' + esc(r.cmpLot || "—") + ' · 수량 ' + (r.cmpQty ? esc(fmtNum(r.cmpQty)) : "—") + '</div>' +
-      (r.reelRange ? '<div class="sub">' + esc(reelSummary(r)) + ' · ' + (r.reelPass === false ? "범위 벗어남" : "범위 안") + '</div>' : '') +
+      (r.reelRange ? '<div class="sub">' + esc(reelSummary(r)) + ' · ' + reelStateText(r) + '</div>' : '') +
       (r.dateBad ? '<div class="sub">날짜 형식 불량 · 기준 ' + esc(r.baseDate || "—") + ' · 비교 ' + esc(r.cmpDate || "—") + '</div>' : '') +
+      (r.dateMismatch ? '<div class="sub">날짜 불일치 · 기준 ' + esc(fmtDate(r.baseDate || "—")) + ' · 비교 ' + esc(fmtDate(r.cmpDate || "—")) + '</div>' : '') +
+      (r.lotDateBad ? '<div class="sub">12D·LOT 날짜 불일치 · ' + esc(r.lotDateReason || "") + '</div>' : '') +
       '<div class="sub">' + (r.worker ? "작업자 " + esc(r.worker) + " · " : "") + (r.press ? "호기 " + esc(r.press) + " · " : "") +
       '<span class="note">' + esc(r.note || (ok ? "일치" : "")) + '</span></div>' +
       '</div>';
@@ -2349,6 +2445,7 @@ window.LC = { state: () => state, buildCsv: buildCsv, parseScan: parseScan, toRe
               autoReelRangeInfo: autoReelRangeInfo, effectiveReelRange: effectiveReelRange,
               reelSummary: reelSummary, padReel4: padReel4,
               validateBarcodeDate: validateBarcodeDate, fmtDate: fmtDate, read12DRaw: read12DRaw,
+              validateLotDate: validateLotDate, lotDateFromLot: lotDateFromLot,
               parseMolexPdf417: parseMolexPdf417,
               resultCombo: () => resultCombo, histCombo: () => histCombo };
 </script>
