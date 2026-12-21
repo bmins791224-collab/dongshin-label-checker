@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="수리보고서">
+<meta name="format-detection" content="telephone=no">
+<title>동신 설비 수리 전·후 보고서</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{
+  --bg:#0b1220; --bg2:#0f172a; --panel:#16213a; --panel2:#1b2946; --line:#2b3a55;
+  --text:#e8eefc; --muted:#93a4c3; --dim:#64748b;
+  --blue:#38bdf8; --blue2:#2563eb; --orange:#fb923c; --orange2:#f97316;
+  --red:#ef4444; --red2:#f87171; --green:#22c55e; --green2:#4ade80;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:"Pretendard","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR",system-ui,-apple-system,sans-serif;
+  -webkit-text-size-adjust:100%;}
+body{min-height:100dvh;overscroll-behavior-y:none;}
+body.modal-open{overflow:hidden;}
+button{font-family:inherit;cursor:pointer;border:none;color:inherit;background:none;padding:0;}
+input,textarea{font-family:inherit;}
+.hidden{display:none !important;}
+
+#app{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top,0px)) 10px calc(100px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;}
+
+/* ---------- 상단 ---------- */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;}
+.brand{display:flex;align-items:center;gap:7px;font-weight:900;font-size:18px;letter-spacing:-.3px;white-space:nowrap;}
+.brand .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#2563eb,#0ea5e9);display:flex;align-items:center;justify-content:center;font-size:16px;flex:none;}
+.brand .ver{font-size:11px;font-weight:900;color:#fdba74;background:rgba(251,146,60,.14);border:1px solid rgba(251,146,60,.5);border-radius:7px;padding:3px 6px;letter-spacing:0;line-height:1;}
+.tbtn{height:36px;padding:0 11px;border-radius:11px;background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:800;white-space:nowrap;color:#dbe6fb;}
+.tbtn:active{background:var(--panel2);}
+
+/* ---------- 탭 ---------- */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0e172b;border:1px solid var(--line);border-radius:14px;padding:4px;}
+.tab{height:44px;border-radius:11px;font-size:15px;font-weight:900;color:var(--muted);letter-spacing:-.2px;white-space:nowrap;}
+.tab.active{background:linear-gradient(135deg,#1d4ed8,#0284c7);color:#fff;box-shadow:0 2px 8px rgba(2,132,199,.35);}
+
+/* ---------- 카드 ---------- */
+.card{background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:11px;}
+.editbanner{display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,#7c2d12,#9a3412);border:1px solid var(--orange);border-radius:13px;padding:8px 10px;font-size:13px;font-weight:800;line-height:1.3;}
+.editbanner .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.editbanner button{flex:none;height:32px;padding:0 10px;border-radius:9px;background:#fff;color:#7c2d12;font-weight:900;font-size:12.5px;}
+
+.field{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.field > span{font-size:13px;font-weight:900;color:#9fb6d9;letter-spacing:-.1px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;}
+.field > span small{font-size:11px;font-weight:700;color:#6f86a8;}
+.field input[type=text],.field input[type=date],.field textarea{width:100%;background:#0d1729;border:1.5px solid #334a6e;border-radius:12px;color:var(--text);font-size:16.5px;font-weight:700;padding:11px 12px;outline:none;line-height:1.4;}
+.field textarea{resize:vertical;min-height:56px;}
+.field input:focus,.field textarea:focus{border-color:var(--blue);background:#0e1b30;box-shadow:0 0 0 3px rgba(56,189,248,.14);}
+.field input::placeholder,.field textarea::placeholder{color:#5d7396;font-weight:600;font-size:14px;}
+.field input[type=date]{color-scheme:dark;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+/* ---------- 칩 ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:6px;}
+.chip{height:40px;padding:0 12px;border-radius:11px;background:#0d1729;border:1.5px solid #334a6e;font-size:14px;font-weight:800;color:#cbd8ee;white-space:nowrap;}
+.chip:active{transform:scale(.97);}
+.chip.on{background:linear-gradient(135deg,#1d4ed8,#0284c7);border-color:var(--blue);color:#fff;}
+.chips.ho{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;}
+.chips.ho .chip{height:36px;padding:0 2px;font-size:13px;border-radius:9px;display:flex;align-items:center;justify-content:center;}
+.chip[data-v="정상 가동"].on{background:linear-gradient(135deg,#15803d,#22c55e);border-color:#4ade80;}
+.chip[data-v="관찰 필요"].on{background:linear-gradient(135deg,#b45309,#f59e0b);border-color:#fbbf24;}
+.chip[data-v="부품 대기"].on{background:linear-gradient(135deg,#1d4ed8,#3b82f6);border-color:#60a5fa;}
+.chip[data-v="재발생"].on,.chip[data-v="수리 불가"].on{background:linear-gradient(135deg,#b91c1c,#ef4444);border-color:#f87171;}
+
+/* ---------- 사진 카드 ---------- */
+.photo-card{padding:12px;gap:9px;}
+.photo-card.before{border-color:#7f2a2a;background:linear-gradient(180deg,#1f1420 0%,var(--panel) 46%);}
+.photo-card.after{border-color:#1e4f86;background:linear-gradient(180deg,#0f1c33 0%,var(--panel) 46%);}
+.phead{display:flex;align-items:center;gap:8px;}
+.phead h2{margin:0;font-size:17px;font-weight:900;letter-spacing:-.2px;display:flex;align-items:baseline;gap:6px;}
+.phead h2 small{font-size:12px;font-weight:700;color:var(--muted);}
+.pdot{width:12px;height:12px;border-radius:50%;flex:none;}
+.before .pdot{background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,.7);}
+.after .pdot{background:#3b82f6;box-shadow:0 0 8px rgba(59,130,246,.7);}
+.pcount{margin-left:auto;font-size:13px;font-weight:900;color:#9fb6d9;background:#0d1729;border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap;}
+.pbtns{display:grid;grid-template-columns:0.92fr 1.08fr;gap:8px;}
+.pbtn{height:54px;border-radius:13px;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:4px;letter-spacing:-.4px;box-shadow:0 4px 0 rgba(0,0,0,.3);white-space:nowrap;padding:0 4px;}
+.pbtn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.3);}
+.pbtn.cam{color:#fff;}
+.before .pbtn.cam{background:linear-gradient(135deg,#b91c1c,#ef4444);}
+.after .pbtn.cam{background:linear-gradient(135deg,#1d4ed8,#2563eb);}
+.before .pbtn.gal{background:#3a1620;border:1.5px solid #7f2a2a;color:#fecaca;}
+.after .pbtn.gal{background:#122240;border:1.5px solid #1e4f86;color:#bfdbfe;}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.pgrid:empty{display:none;}
+.ptile{background:#0d1729;border:1px solid #334a6e;border-radius:12px;padding:6px;display:flex;flex-direction:column;gap:6px;min-width:0;}
+.pthumb{position:relative;border-radius:9px;overflow:hidden;background:#000;aspect-ratio:4/3;}
+.pthumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.pnum{position:absolute;left:6px;top:6px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.72);color:#fff;font-size:12.5px;font-weight:900;display:flex;align-items:center;justify-content:center;}
+.pdel{position:absolute;right:5px;top:5px;width:30px;height:30px;border-radius:50%;background:rgba(220,38,38,.96);color:#fff;font-size:19px;font-weight:900;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.4);}
+.pcap{width:100%;background:transparent;border:none;border-bottom:1px solid #334a6e;color:var(--text);font-size:13px;font-weight:700;padding:4px 2px 5px;outline:none;min-width:0;}
+.pcap:focus{border-color:var(--blue);}
+.pcap::placeholder{color:#5d7396;font-weight:600;font-size:12px;}
+.pempty{font-size:12.5px;font-weight:700;color:#6f86a8;border:1.5px dashed #334a6e;border-radius:11px;padding:10px;text-align:center;line-height:1.4;}
+
+/* ---------- 이력 ---------- */
+#tabHistory{display:flex;flex-direction:column;gap:9px;}
+.hhead{font-size:12px;font-weight:800;color:var(--muted);padding:0 4px;line-height:1.4;}
+.hlist{display:flex;flex-direction:column;gap:9px;}
+.hempty{background:var(--panel);border:1.5px dashed #334a6e;border-radius:16px;padding:26px 16px;text-align:center;font-size:14.5px;font-weight:800;color:#b6c6e2;line-height:1.7;}
+.hempty small{font-size:12px;font-weight:700;color:var(--muted);}
+.hcard{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px;}
+.htop{display:flex;align-items:center;gap:8px;}
+.hequip{font-size:16px;font-weight:900;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px;}
+.hres{font-size:11.5px;font-weight:900;padding:4px 9px;border-radius:999px;white-space:nowrap;border:1px solid;flex:none;}
+.hres.ok{background:#052e16;border-color:#16a34a;color:#4ade80;}
+.hres.warn{background:#3b2604;border-color:#d97706;color:#fbbf24;}
+.hres.wait{background:#0c2340;border-color:#2563eb;color:#93c5fd;}
+.hres.bad{background:#3b0a0a;border-color:#dc2626;color:#fca5a5;}
+.hsub{font-size:12.5px;font-weight:700;color:var(--muted);}
+.hphotos{display:flex;gap:8px;}
+.hph{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;background:#0d1729;border:1px solid #334a6e;flex:none;}
+.hph img{width:100%;height:100%;object-fit:cover;display:block;}
+.hph .tag{position:absolute;left:0;bottom:0;padding:1px 6px;font-size:10.5px;font-weight:900;color:#fff;}
+.hph.b .tag{background:rgba(200,30,30,.94);}
+.hph.a .tag{background:rgba(29,111,184,.94);}
+.hph.more{display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:900;color:var(--muted);}
+.hacts{display:flex;gap:6px;}
+.hacts button{flex:1;height:42px;border-radius:11px;background:#0d1729;border:1.5px solid #334a6e;font-size:13.5px;font-weight:900;color:#dbe6fb;white-space:nowrap;}
+.hacts button:active{background:#1b2946;}
+.hacts button.primary{background:linear-gradient(135deg,#1d4ed8,#0284c7);border-color:var(--blue);color:#fff;}
+.hacts button.danger{flex:0 0 48px;color:#fca5a5;border-color:#7f1d1d;}
+
+/* ---------- 하단 고정 바 ---------- */
+.bottombar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:16px 10px calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(11,18,32,0) 0%,rgba(11,18,32,.94) 34%,#0b1220 100%);}
+.bbin{max-width:500px;margin:0 auto;display:flex;gap:8px;}
+#btnSave{flex:0 0 auto;height:58px;padding:0 15px;border-radius:16px;background:var(--panel);border:1.5px solid var(--line);font-size:15.5px;font-weight:900;color:#dbe6fb;white-space:nowrap;}
+#btnSave:active{background:var(--panel2);}
+#btnConvert{flex:1;height:58px;border-radius:16px;background:linear-gradient(135deg,#ea580c,#f97316);color:#fff;font-size:18px;font-weight:900;letter-spacing:-.4px;box-shadow:0 5px 0 rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;}
+#btnConvert:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35);}
+#btnConvert:disabled{opacity:.6;}
+
+/* ---------- 문서 미리보기 모달 ---------- */
+.modal{position:fixed;inset:0;z-index:100;background:rgba(3,7,18,.86);display:flex;justify-content:center;align-items:stretch;}
+.modal-card{width:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;background:#0f172a;min-height:0;}
+.mhead{display:flex;align-items:center;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 6px;gap:8px;}
+.mtitle{font-size:16.5px;font-weight:900;letter-spacing:-.2px;}
+.mclose{width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:21px;font-weight:900;color:#cbd5e1;line-height:1;}
+.mtoggle{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:2px 12px 4px;background:#0b1324;border:1px solid var(--line);border-radius:12px;padding:4px;}
+.mtb{height:42px;border-radius:9px;font-size:14.5px;font-weight:900;color:var(--muted);letter-spacing:-.2px;}
+.mtb.active{background:linear-gradient(135deg,#1d4ed8,#0284c7);color:#fff;}
+.mtb[data-mode="detail"].active{background:linear-gradient(135deg,#b45309,#f59e0b);color:#fff;}
+.mdesc{font-size:11.5px;font-weight:700;color:var(--muted);padding:0 16px 6px;line-height:1.4;}
+.docscroll{flex:1;min-height:0;overflow:auto;background:#1a2438;padding:10px 12px 14px;-webkit-overflow-scrolling:touch;}
+.docpage{display:block;width:100%;height:auto;background:#fff;border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.45);margin-bottom:10px;}
+.mexport{padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));background:#0b1324;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px;}
+.exrow{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.ex{height:52px;border-radius:13px;font-size:15.5px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:5px;letter-spacing:-.3px;white-space:nowrap;}
+.ex.img{background:linear-gradient(135deg,#ea580c,#f97316);color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.3);}
+.ex.share{background:#fee500;color:#191600;box-shadow:0 4px 0 rgba(0,0,0,.3);}
+.ex.print{background:var(--panel);border:1.5px solid var(--line);color:#dbe6fb;}
+.ex:active{transform:translateY(2px);}
+.ex:disabled{opacity:.55;}
+
+/* ---------- 토스트 · 진행 ---------- */
+.toast{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:400;max-width:calc(100vw - 32px);width:max-content;background:#0b1528;border:1.5px solid #3b82f6;color:#e8eefc;font-size:13.5px;font-weight:800;line-height:1.45;padding:10px 14px;border-radius:13px;box-shadow:0 8px 24px rgba(0,0,0,.55);text-align:center;pointer-events:none;}
+.busy{position:fixed;inset:0;z-index:500;background:rgba(3,7,18,.74);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;}
+.busy .spin{width:44px;height:44px;border:4px solid #334a6e;border-top-color:var(--orange);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.busy .btxt{font-size:15px;font-weight:900;color:#e8eefc;}
+
+/* ---------- 인쇄 (PDF 저장) ---------- */
+#printArea{display:none;}
+@media print{
+  @page{size:A4 portrait;margin:0;}
+  html,body{background:#fff !important;height:auto !important;margin:0 !important;padding:0 !important;}
+  body > *:not(#printArea){display:none !important;}
+  #printArea{display:block !important;}
+  #printArea img{display:block;width:210mm;height:auto;margin:0 auto;page-break-after:always;break-after:page;}
+  #printArea img:last-child{page-break-after:auto;break-after:auto;}
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🛠️</span>
+      <span>수리보고서</span>
+      <span class="ver">v1</span>
+    </div>
+    <div class="topbtns">
+      <button type="button" id="installBtn" class="tbtn hidden">📲 설치</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button type="button" class="tab active" data-tab="write" id="tabBtnWrite">📝 새 보고서</button>
+    <button type="button" class="tab" data-tab="history" id="tabBtnHistory">📚 저장 이력 <span id="histCount">(0)</span></button>
+  </nav>
+
+  <!-- ================= 새 보고서 ================= -->
+  <main id="tabWrite">
+    <div id="editBanner" class="editbanner hidden">
+      <span class="grow" id="editBannerInfo">저장된 보고서 수정 중</span>
+      <button type="button" id="btnNewFromEdit">➕ 새로 작성</button>
+    </div>
+
+    <section class="card">
+      <div class="row2">
+        <label class="field">
+          <span>작성일</span>
+          <input type="date" id="fDate">
+        </label>
+        <label class="field">
+          <span>작성자</span>
+          <input type="text" id="fAuthor" placeholder="이름 (예: OOO 과장)" autocomplete="off" enterkeyhint="done">
+        </label>
+      </div>
+
+      <div class="field">
+        <span>설비명 <small>1~26호기 버튼 또는 직접 입력 (예: 프레스 5호기, 전동 스태커)</small></span>
+        <input type="text" id="fEquip" placeholder="설비명을 입력하세요" autocomplete="off">
+        <div class="chips ho" id="hoChips"></div>
+      </div>
+
+      <label class="field">
+        <span>고장 원인</span>
+        <textarea id="fCause" rows="2" placeholder="고장 원인을 입력하세요 (음성 입력 가능)"></textarea>
+      </label>
+
+      <label class="field">
+        <span>수리 조치</span>
+        <textarea id="fAction" rows="2" placeholder="수리·조치한 내용을 입력하세요"></textarea>
+      </label>
+
+      <label class="field">
+        <span>교체 부품</span>
+        <textarea id="fParts" rows="1" placeholder="예: 하부 지지 스크류 잭 1EA, 볼트 M12"></textarea>
+      </label>
+
+      <div class="field">
+        <span>시운전 결과 <small>탭하여 선택 · 아래에 메모</small></span>
+        <div class="chips" id="testChips">
+          <button type="button" class="chip" data-v="정상 가동">✅ 정상 가동</button>
+          <button type="button" class="chip" data-v="관찰 필요">👀 관찰 필요</button>
+          <button type="button" class="chip" data-v="부품 대기">📦 부품 대기</button>
+          <button type="button" class="chip" data-v="재발생">⚠️ 재발생</button>
+          <button type="button" class="chip" data-v="수리 불가">⛔ 수리 불가</button>
+        </div>
+        <input type="text" id="fTestMemo" placeholder="시운전 메모 (선택) 예: 고속 운전 시 떨림·소음 해소" autocomplete="off">
+      </div>
+
+      <label class="field">
+        <span>임시조치·메모 <small>내부용 상세에만 표시</small></span>
+        <textarea id="fMemo" rows="2" placeholder="임시조치, 추후 계획, 내부 메모 (선택)"></textarea>
+      </label>
+    </section>
+
+    <!-- 수리 전 사진 -->
+    <section class="card photo-card before">
+      <div class="phead">
+        <span class="pdot"></span>
+        <h2>수리 전 <small>이상 사진</small></h2>
+        <span class="pcount" id="cntBefore">0장</span>
+      </div>
+      <div class="pbtns">
+        <button type="button" class="pbtn cam" id="btnCamBefore">📷 사진 찍기</button>
+        <button type="button" class="pbtn gal" id="btnGalBefore">🖼️ 갤러리 여러장 선택</button>
+      </div>
+      <input type="file" id="fileCamBefore" accept="image/*" capture="environment" hidden>
+      <input type="file" id="fileGalBefore" accept="image/*" multiple hidden>
+      <div class="pgrid" id="gridBefore"></div>
+      <div class="pempty" id="emptyBefore">아직 수리 전 사진이 없어요 · 사진을 찍거나 갤러리에서 여러 장 선택하세요</div>
+    </section>
+
+    <!-- 수리 후 사진 -->
+    <section class="card photo-card after">
+      <div class="phead">
+        <span class="pdot"></span>
+        <h2>수리 후 <small>해결 사진</small></h2>
+        <span class="pcount" id="cntAfter">0장</span>
+      </div>
+      <div class="pbtns">
+        <button type="button" class="pbtn cam" id="btnCamAfter">📷 사진 찍기</button>
+        <button type="button" class="pbtn gal" id="btnGalAfter">🖼️ 갤러리 여러장 선택</button>
+      </div>
+      <input type="file" id="fileCamAfter" accept="image/*" capture="environment" hidden>
+      <input type="file" id="fileGalAfter" accept="image/*" multiple hidden>
+      <div class="pgrid" id="gridAfter"></div>
+      <div class="pempty" id="emptyAfter">아직 수리 후 사진이 없어요 · 수리 완료된 모습을 찍어 주세요</div>
+    </section>
+  </main>
+
+  <!-- ================= 저장 이력 ================= -->
+  <main id="tabHistory" class="hidden">
+    <div class="hhead">🔒 저장된 보고서와 사진은 이 휴대폰 안에만 보관됩니다 · 밖으로 전송되지 않아요</div>
+    <div id="historyList" class="hlist"></div>
+  </main>
+</div>
+
+<!-- 하단 고정 버튼 -->
+<div class="bottombar" id="bottombar">
+  <div class="bbin">
+    <button type="button" id="btnSave">💾 저장</button>
+    <button type="button" id="btnConvert">📄 보고서 문서로 전환</button>
+  </div>
+</div>
+
+<!-- 문서 미리보기 모달 -->
+<div id="docModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="보고서 문서 미리보기">
+  <div class="modal-card">
+    <div class="mhead">
+      <div class="mtitle">📄 보고서 문서 미리보기</div>
+      <button type="button" class="mclose" id="docClose" aria-label="닫기">×</button>
+    </div>
+    <div class="mtoggle" role="tablist">
+      <button type="button" class="mtb active" data-mode="clean">보고용 깔끔</button>
+      <button type="button" class="mtb" data-mode="detail">내부용 상세</button>
+    </div>
+    <div class="mdesc" id="modeDesc"></div>
+    <div class="docscroll" id="docScroll"></div>
+    <div class="mexport">
+      <button type="button" class="ex img" id="btnImg">🖼️ 보고서 이미지 저장</button>
+      <div class="exrow">
+        <button type="button" class="ex share" id="btnShare">📤 카톡 공유</button>
+        <button type="button" class="ex print" id="btnPrint">🖨️ PDF 저장(인쇄)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+<div id="busy" class="busy hidden"><div class="spin"></div><div class="btxt" id="busyTxt">처리 중…</div></div>
+<div id="printArea" aria-hidden="true"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   0. 공통 유틸
+   ========================================================= */
+var $ = function(s){ return document.querySelector(s); };
+var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
+var LS_AUTHOR = "dongshin_repair_author";
+var DB_NAME = "dongshin_repair_reports";
+var DB_VER = 1;
+
+function lsGet(k){ try { return localStorage.getItem(k) || ""; } catch(e){ return ""; } }
+function lsSet(k,v){ try { localStorage.setItem(k, v); } catch(e){} }
+function pad2(n){ return String(n).padStart(2,"0"); }
+function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()); }
+function uid(pre){ return pre + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function escHtml(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function fmtDateTime(iso, withSec){
+  if (!iso) return "";
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  var s = d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate())+" "+pad2(d.getHours())+":"+pad2(d.getMinutes());
+  if (withSec) s += ":"+pad2(d.getSeconds());
+  return s;
+}
+function shortId(id){
+  var t = String(id||"").replace(/[^0-9a-zA-Z]/g,"");
+  return "R-" + (t.slice(-6).toUpperCase() || "000000");
+}
+
+var toastTimer = null;
+function toast(msg, ms){
+  var t = $("#toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.add("hidden"); }, ms || 2400);
+}
+function showBusy(msg){ $("#busyTxt").textContent = msg || "처리 중…"; $("#busy").classList.remove("hidden"); }
+function hideBusy(){ $("#busy").classList.add("hidden"); }
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+/* =========================================================
+   1. IndexedDB (이 휴대폰에만 저장)
+      dongshin_repair_reports : reports(보고서 이력) + drafts(작성 중 임시저장)
+   ========================================================= */
+var dbPromise = null;
+function openDB(){
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise(function(resolve, reject){
+    var req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = function(){
+      var db = req.result;
+      if (!db.objectStoreNames.contains("reports")) db.createObjectStore("reports", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("drafts")) db.createObjectStore("drafts", { keyPath: "id" });
+    };
+    req.onsuccess = function(){ resolve(req.result); };
+    req.onerror = function(){ reject(req.error); };
+  });
+  return dbPromise;
+}
+function idbAll(store){
+  return openDB().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction(store, "readonly");
+      var r = tx.objectStore(store).getAll();
+      r.onsuccess = function(){ res(r.result || []); };
+      r.onerror = function(){ rej(r.error); };
+    });
+  });
+}
+function idbGet(store, key){
+  return openDB().then(function(db){
+    return new Promise(function(res, rej){
+      var r = db.transaction(store, "readonly").objectStore(store).get(key);
+      r.onsuccess = function(){ res(r.result || null); };
+      r.onerror = function(){ rej(r.error); };
+    });
+  });
+}
+function idbPut(store, val){
+  return openDB().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction(store, "readwrite");
+      tx.objectStore(store).put(val);
+      tx.oncomplete = function(){ res(true); };
+      tx.onerror = function(){ rej(tx.error); };
+      tx.onabort = function(){ rej(tx.error || new Error("저장이 중단됐어요 (용량 부족?)")); };
+    });
+  });
+}
+function idbDel(store, key){
+  return openDB().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction(store, "readwrite");
+      tx.objectStore(store).delete(key);
+      tx.oncomplete = function(){ res(true); };
+      tx.onerror = function(){ rej(tx.error); };
+    });
+  });
+}
+
+/* =========================================================
+   2. 상태 · 폼
+   ========================================================= */
+function blankState(){
+  return {
+    id: null, createdAt: null,
+    date: todayStr(), author: lsGet(LS_AUTHOR) || "",
+    equip: "", cause: "", action: "", parts: "",
+    testResult: "", testMemo: "", memo: "",
+    before: [], after: []
+  };
+}
+var state = blankState();
+var activeTab = "write";
+var historyCache = [];
+
+function hasContent(){
+  return !!(state.equip || state.cause || state.action || state.parts || state.testResult || state.testMemo || state.memo || state.before.length || state.after.length);
+}
+function stateToRecord(){
+  var now = new Date().toISOString();
+  return {
+    id: state.id || uid("r"),
+    createdAt: state.createdAt || now,
+    updatedAt: now,
+    date: state.date || todayStr(),
+    author: (state.author || "").trim(),
+    equip: (state.equip || "").trim(),
+    cause: (state.cause || "").trim(),
+    action: (state.action || "").trim(),
+    parts: (state.parts || "").trim(),
+    testResult: state.testResult || "",
+    testMemo: (state.testMemo || "").trim(),
+    memo: (state.memo || "").trim(),
+    before: state.before.map(function(p){ return { id: p.id, cap: (p.cap || "").trim(), data: p.data }; }),
+    after: state.after.map(function(p){ return { id: p.id, cap: (p.cap || "").trim(), data: p.data }; })
+  };
+}
+
+/* 임시저장(초안) — 사진 찍다 앱이 꺼져도 잃지 않도록 */
+var draftTimer = null;
+function scheduleDraft(){
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(function(){
+    var rec = stateToRecord();
+    rec.id = "current";
+    rec.editId = state.id;
+    idbPut("drafts", rec).catch(function(){});
+  }, 600);
+}
+function clearDraft(){
+  clearTimeout(draftTimer);
+  idbDel("drafts", "current").catch(function(){});
+}
+
+function buildHoChips(){
+  var box = $("#hoChips");
+  box.innerHTML = "";
+  for (var i = 1; i <= 26; i++){
+    (function(n){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.dataset.ho = String(n);
+      b.textContent = n + "호기";
+      b.addEventListener("click", function(){
+        state.equip = "프레스 " + n + "호기";
+        $("#fEquip").value = state.equip;
+        syncHoChips();
+        scheduleDraft();
+      });
+      box.appendChild(b);
+    })(i);
+  }
+}
+function syncHoChips(){
+  $$("#hoChips .chip").forEach(function(b){
+    b.classList.toggle("on", (state.equip || "").trim() === ("프레스 " + b.dataset.ho + "호기"));
+  });
+}
+function syncTestChips(){
+  $$("#testChips .chip").forEach(function(b){
+    b.classList.toggle("on", b.dataset.v === state.testResult);
+  });
+}
+
+function fillForm(){
+  $("#fDate").value = state.date || todayStr();
+  $("#fAuthor").value = state.author || "";
+  $("#fEquip").value = state.equip || "";
+  $("#fCause").value = state.cause || "";
+  $("#fAction").value = state.action || "";
+  $("#fParts").value = state.parts || "";
+  $("#fTestMemo").value = state.testMemo || "";
+  $("#fMemo").value = state.memo || "";
+  syncHoChips();
+  syncTestChips();
+  renderPhotos();
+  updateEditBanner();
+}
+
+function updateEditBanner(){
+  var eb = $("#editBanner");
+  if (state.id){
+    eb.classList.remove("hidden");
+    $("#editBannerInfo").textContent = "✏️ 저장된 보고서 수정 중 · " + (state.equip || "설비명 없음");
+  } else {
+    eb.classList.add("hidden");
+  }
+}
+
+/* =========================================================
+   3. 사진 — 촬영 / 갤러리 여러장 / 1200px·0.80 JPEG 압축
+   ========================================================= */
+function loadImgEl(src){
+  return new Promise(function(res, rej){
+    var im = new Image();
+    im.onload = function(){ res(im); };
+    im.onerror = function(){ rej(new Error("이미지를 열 수 없어요")); };
+    im.src = src;
+  });
+}
+function compressImageFile(file){
+  return new Promise(function(res, rej){
+    var fr = new FileReader();
+    fr.onload = function(){ res(fr.result); };
+    fr.onerror = function(){ rej(fr.error || new Error("파일을 읽을 수 없어요")); };
+    fr.readAsDataURL(file);
+  }).then(function(dataUrl){
+    return loadImgEl(dataUrl);
+  }).then(function(im){
+    var w0 = im.naturalWidth || im.width, h0 = im.naturalHeight || im.height;
+    if (!w0 || !h0) throw new Error("빈 이미지");
+    var s = Math.min(1, 1200 / Math.max(w0, h0));
+    var w = Math.max(1, Math.round(w0 * s)), h = Math.max(1, Math.round(h0 * s));
+    var c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    var x = c.getContext("2d");
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, w, h);
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+    x.drawImage(im, 0, 0, w, h);
+    return c.toDataURL("image/jpeg", 0.80); // maxDim 1200, q 0.80
+  });
+}
+
+function renderPhotos(){
+  ["before", "after"].forEach(function(side){
+    var Cap = side === "before" ? "Before" : "After";
+    var arr = state[side];
+    var grid = $("#grid" + Cap);
+    grid.innerHTML = arr.map(function(p, i){
+      return '<div class="ptile" data-id="' + escHtml(p.id) + '">' +
+        '<div class="pthumb"><img src="' + p.data + '" alt="사진 ' + (i+1) + '"><span class="pnum">' + (i+1) + '</span>' +
+        '<button type="button" class="pdel" aria-label="사진 삭제">×</button></div>' +
+        '<input type="text" class="pcap" placeholder="한 줄 설명 (선택)" value="' + escHtml(p.cap || "") + '" autocomplete="off">' +
+        '</div>';
+    }).join("");
+    $("#cnt" + Cap).textContent = arr.length + "장";
+    $("#empty" + Cap).classList.toggle("hidden", arr.length > 0);
+  });
+}
+
+function addFiles(side, fileList){
+  var files = Array.prototype.slice.call(fileList || []).filter(Boolean);
+  if (!files.length) return Promise.resolve();
+  showBusy("사진 " + files.length + "장 준비 중…");
+  var ok = 0, fail = 0;
+  var chain = sleep(40);
+  files.forEach(function(f){
+    chain = chain.then(function(){
+      return compressImageFile(f).then(function(data){
+        state[side].push({ id: uid("p"), cap: "", data: data });
+        ok++;
+        renderPhotos();
+      }).catch(function(e){
+        fail++;
+        console.warn("사진 처리 실패", f && f.name, e);
+      }).then(function(){
+        showBusy("사진 처리 중… " + (ok + fail) + "/" + files.length);
+        return sleep(0);
+      });
+    });
+  });
+  return chain.then(function(){
+    hideBusy();
+    renderPhotos();
+    scheduleDraft();
+    if (fail){
+      toast(ok + "장 추가 · " + fail + "장은 열 수 없는 형식이에요 (HEIC 등)", 3400);
+    } else {
+      toast(ok + "장 추가했어요");
+    }
+  });
+}
+
+function bindPhotoInputs(side){
+  var Cap = side === "before" ? "Before" : "After";
+  var cam = $("#fileCam" + Cap), gal = $("#fileGal" + Cap);
+  $("#btnCam" + Cap).addEventListener("click", function(){ cam.click(); });
+  $("#btnGal" + Cap).addEventListener("click", function(){ gal.click(); });
+  var onChange = function(ev){
+    var files = ev.target.files;
+    addFiles(side, files).then(function(){ ev.target.value = ""; });
+  };
+  cam.addEventListener("change", onChange);
+  gal.addEventListener("change", onChange);
+
+  var grid = $("#grid" + Cap);
+  grid.addEventListener("click", function(ev){
+    var btn = ev.target.closest(".pdel");
+    if (!btn) return;
+    var tile = btn.closest(".ptile");
+    var id = tile && tile.dataset.id;
+    var idx = state[side].findIndex(function(p){ return p.id === id; });
+    if (idx >= 0){
+      state[side].splice(idx, 1);
+      renderPhotos();
+      scheduleDraft();
+    }
+  });
+  grid.addEventListener("input", function(ev){
+    var inp = ev.target.closest(".pcap");
+    if (!inp) return;
+    var tile = inp.closest(".ptile");
+    var id = tile && tile.dataset.id;
+    var p = state[side].find(function(x){ return x.id === id; });
+    if (p){ p.cap = inp.value; scheduleDraft(); }
+  });
+}
+
+/* =========================================================
+   4. 저장 이력
+   ========================================================= */
+function resClass(v){
+  var st = RES_STYLE[v];
+  return st ? st.cls : "";
+}
+
+function refreshHistory(){
+  return idbAll("reports").then(function(all){
+    historyCache = all.sort(function(a, b){ return String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")); });
+    $("#histCount").textContent = "(" + historyCache.length + ")";
+    var box = $("#historyList");
+    if (!historyCache.length){
+      box.innerHTML = '<div class="hempty">📭 저장된 보고서가 없어요<br><small>사진을 찍고 내용을 입력한 뒤 「📄 보고서 문서로 전환」을 누르면<br>여기에 자동 저장됩니다.</small></div>';
+      return;
+    }
+    box.innerHTML = historyCache.map(function(r){
+      var st = RES_STYLE[r.testResult] || null;
+      var b = r.before || [], a = r.after || [];
+      var thumbs = [];
+      if (b[0]) thumbs.push('<div class="hph b"><img src="' + b[0].data + '" alt=""><span class="tag">전</span></div>');
+      if (a[0]) thumbs.push('<div class="hph a"><img src="' + a[0].data + '" alt=""><span class="tag">후</span></div>');
+      if (b.length + a.length > 2) thumbs.push('<div class="hph more">+' + (b.length + a.length - 2) + '</div>');
+      return '<article class="hcard" data-id="' + escHtml(r.id) + '">' +
+        '<div class="htop"><div class="hequip">' + escHtml(r.equip || "설비명 없음") + '</div>' +
+        (st ? '<span class="hres ' + st.cls + '">' + st.icon + ' ' + escHtml(r.testResult) + '</span>' : '') + '</div>' +
+        '<div class="hsub">' + escHtml(r.date || "") + ' · ' + escHtml(r.author || "작성자 없음") + ' · 수리 전 ' + b.length + '장 / 후 ' + a.length + '장</div>' +
+        (thumbs.length ? '<div class="hphotos">' + thumbs.join("") + '</div>' : '') +
+        '<div class="hacts">' +
+          '<button type="button" class="primary" data-act="doc">📄 보고서</button>' +
+          '<button type="button" data-act="edit">✏️ 수정</button>' +
+          '<button type="button" class="danger" data-act="del" aria-label="삭제">🗑</button>' +
+        '</div>' +
+      '</article>';
+    }).join("");
+  }).catch(function(e){
+    console.warn("이력 불러오기 실패", e);
+    $("#historyList").innerHTML = '<div class="hempty">이력을 불러오지 못했어요</div>';
+  });
+}
+
+function loadRecordIntoForm(rec){
+  state = {
+    id: rec.id, createdAt: rec.createdAt || null,
+    date: rec.date || todayStr(),
+    author: rec.author || lsGet(LS_AUTHOR) || "",
+    equip: rec.equip || "", cause: rec.cause || "", action: rec.action || "", parts: rec.parts || "",
+    testResult: rec.testResult || "", testMemo: rec.testMemo || "", memo: rec.memo || "",
+    before: (rec.before || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; }),
+    after: (rec.after || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; })
+  };
+  clearDraft();
+  fillForm();
+  switchTab("write");
+  window.scrollTo(0, 0);
+  toast("보고서를 불러왔어요 · 수정 후 저장하세요", 2600);
+}
+
+/* =========================================================
+   5. 탭 · 저장 · 문서 전환
+   ========================================================= */
+function switchTab(tab){
+  activeTab = tab;
+  $("#tabBtnWrite").classList.toggle("active", tab === "write");
+  $("#tabBtnHistory").classList.toggle("active", tab === "history");
+  $("#tabWrite").classList.toggle("hidden", tab !== "write");
+  $("#tabHistory").classList.toggle("hidden", tab !== "history");
+  $("#bottombar").classList.toggle("hidden", tab !== "write");
+  if (tab === "history") refreshHistory();
+}
+
+function startNewReport(){
+  state = blankState();
+  clearDraft();
+  fillForm();
+  switchTab("write");
+  window.scrollTo(0, 0);
+  toast("새 보고서를 시작합니다");
+}
+
+function saveCurrent(){
+  if (!(state.equip || "").trim()){
+    toast("설비명을 입력해 주세요 (1~26호기 버튼 또는 직접 입력)", 2800);
+    var fe = $("#fEquip");
+    fe.scrollIntoView({ block: "center", behavior: "smooth" });
+    setTimeout(function(){ fe.focus(); }, 250);
+    return Promise.resolve(null);
+  }
+  var rec = stateToRecord();
+  return idbPut("reports", rec).then(function(){
+    state.id = rec.id;
+    state.createdAt = rec.createdAt;
+    updateEditBanner();
+    scheduleDraft();
+    return refreshHistory().then(function(){ return rec; });
+  }).catch(function(e){
+    console.error(e);
+    toast("저장 중 오류: " + ((e && e.message) || e), 3600);
+    return null;
+  });
+}
+
+/* =========================================================
+   6. A4 보고서 Canvas 렌더러 (미리보기 = 저장 이미지 = 인쇄)
+   ========================================================= */
+var FONT_STACK = '"Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
+var COL = {
+  title: "#16365c", labelBg: "#edf2f8", line: "#8fa7c0", text: "#111827", sub: "#4b5563",
+  red: "#c81e1e", blue: "#1d6fb8", photoBg: "#eef2f7", photoLine: "#c3cfdd"
+};
+var RES_STYLE = {
+  "정상 가동": { bg: "#dcfce7", bd: "#16a34a", fg: "#166534", icon: "✓", cls: "ok" },
+  "관찰 필요": { bg: "#fef3c7", bd: "#d97706", fg: "#92400e", icon: "!", cls: "warn" },
+  "부품 대기": { bg: "#dbeafe", bd: "#2563eb", fg: "#1e40af", icon: "…", cls: "wait" },
+  "재발생": { bg: "#fee2e2", bd: "#dc2626", fg: "#991b1b", icon: "!", cls: "bad" },
+  "수리 불가": { bg: "#e5e7eb", bd: "#4b5563", fg: "#1f2937", icon: "×", cls: "bad" }
+};
+
+/* 굵은 한글 글꼴이 없는 기기(테스트 환경 등)에서는 stroke 로 굵기를 보정한다 */
+var NEEDS_FAKE_BOLD = (function(){
+  try {
+    var c = document.createElement("canvas").getContext("2d");
+    c.font = "400 40px " + FONT_STACK; var a1 = c.measureText("설비 수리 전·후 보고서").width;
+    c.font = "900 40px " + FONT_STACK; var b1 = c.measureText("설비 수리 전·후 보고서").width;
+    c.font = "400 40px " + FONT_STACK; var a2 = c.measureText("Before 123").width;
+    c.font = "900 40px " + FONT_STACK; var b2 = c.measureText("Before 123").width;
+    return Math.abs(a1 - b1) < 0.5 && Math.abs(a2 - b2) < 0.5;
+  } catch(e){ return false; }
+})();
+
+function setFont(ctx, size, weight){
+  ctx.font = weight + " " + size + "px " + FONT_STACK;
+  ctx._fakePx = (NEEDS_FAKE_BOLD && weight >= 700) ? Math.max(0.7, size * (weight >= 800 ? 0.042 : 0.028)) : 0;
+}
+function ft(ctx, text, x, y){
+  ctx.fillText(text, x, y);
+  if (ctx._fakePx){
+    ctx.lineWidth = ctx._fakePx;
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineJoin = "round";
+    ctx.strokeText(text, x, y);
+  }
+}
+function rr(ctx, x, y, w, h, r){
+  var rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+function wrapLines(ctx, text, maxW){
+  var out = [];
+  var src = String(text == null ? "" : text).replace(/\r/g, "");
+  var paras = src.split("\n");
+  for (var p = 0; p < paras.length; p++){
+    var para = paras[p];
+    if (para === ""){ out.push(""); continue; }
+    var tokens = para.split(/(\s+)/).filter(function(t){ return t.length; });
+    var line = "";
+    var flush = function(){ out.push(line.replace(/\s+$/, "")); line = ""; };
+    for (var i = 0; i < tokens.length; i++){
+      var tok = tokens[i];
+      var isSpace = /^\s+$/.test(tok);
+      if (ctx.measureText(line + tok).width <= maxW){ line += tok; continue; }
+      if (isSpace){ if (line.trim() !== "") flush(); continue; }
+      if (line.trim() !== "") flush();
+      var t = tok;
+      while (ctx.measureText(t).width > maxW && t.length > 1){
+        var k = t.length - 1;
+        while (k > 1 && ctx.measureText(t.slice(0, k)).width > maxW) k--;
+        out.push(t.slice(0, k));
+        t = t.slice(k);
+      }
+      line = t;
+    }
+    flush();
+  }
+  if (!out.length) out.push("");
+  return out;
+}
+function wrapText(ctx, text, maxW, size, weight){
+  setFont(ctx, size, weight || 500);
+  return wrapLines(ctx, text, maxW);
+}
+function truncLine(ctx, text, maxW){
+  if (ctx.measureText(text).width <= maxW) return text;
+  var t = text;
+  while (t.length > 1 && ctx.measureText(t + "…").width > maxW) t = t.slice(0, -1);
+  return t + "…";
+}
+
+/* 사진 이미지 로딩 캐시 */
+var photoCache = new Map();
+function loadPhoto(data){
+  if (photoCache.has(data)) return photoCache.get(data);
+  var p = loadImgEl(data).catch(function(){ return null; });
+  photoCache.set(data, p);
+  return p;
+}
+
+var ROW_FS = 27, ROW_LH = 38, ROW_PADY = 15, ROW_MIN = 64, LW = 176;
+
+function renderDocPages(rec, mode){
+  var S = 1.25;
+  var W = 1240, H = 1754, M = 56, CW = W - 2 * M;
+  var BOTTOM = H - 104;
+  var pages = [];
+  var cv = null, ctx = null, y = 0;
+
+  function newPage(){
+    cv = document.createElement("canvas");
+    cv.width = Math.round(W * S);
+    cv.height = Math.round(H * S);
+    ctx = cv.getContext("2d");
+    ctx.setTransform(S, 0, 0, S, 0, 0);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    pages.push(cv);
+    y = M;
+  }
+  function ensure(h){
+    if (y + h > BOTTOM && y > M + 1) newPage();
+  }
+
+  /* ---- 표 한 줄 그리기 ---- */
+  function drawRow(cells, h){
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(M, y, CW, h);
+    cells.forEach(function(c){
+      if (c.label != null){
+        ctx.fillStyle = COL.labelBg;
+        ctx.fillRect(c.x, y, c.w, h);
+      }
+    });
+    cells.forEach(function(c){
+      if (c.label != null){
+        setFont(ctx, 25, 800);
+        ctx.fillStyle = "#1c3a5e";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ft(ctx, c.label, c.x + c.w / 2, y + h / 2 + 1);
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+      }
+      if (c.lines){
+        setFont(ctx, ROW_FS, c.weight || 500);
+        ctx.fillStyle = c.color || COL.text;
+        for (var i = 0; i < c.lines.length; i++){
+          ft(ctx, c.lines[i], c.x + 20, y + ROW_PADY + ROW_FS + 2 + i * ROW_LH);
+        }
+      } else if (c.custom){
+        c.custom(c.x, c.w, y, h);
+      }
+    });
+    ctx.strokeStyle = COL.line;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(M + 1, y + 1, CW - 2, h - 2);
+    for (var k = 1; k < cells.length; k++){
+      ctx.beginPath();
+      ctx.moveTo(cells[k].x, y);
+      ctx.lineTo(cells[k].x, y + h);
+      ctx.stroke();
+    }
+  }
+
+  function kvRow(label, value, weight){
+    var txt = (value != null && String(value).trim() !== "") ? String(value) : "－";
+    var empty = txt === "－";
+    var lines = wrapText(ctx, txt, CW - LW - 40, ROW_FS, weight || 500);
+    var h = Math.max(ROW_MIN, lines.length * ROW_LH + ROW_PADY * 2);
+    ensure(h);
+    drawRow([
+      { x: M, w: LW, label: label },
+      { x: M + LW, w: CW - LW, lines: lines, weight: weight || 500, color: empty ? "#9ca3af" : COL.text }
+    ], h);
+    y += h;
+  }
+
+  function kv2Row(l1, v1, l2, v2){
+    var e1 = !(v1 && String(v1).trim()), e2 = !(v2 && String(v2).trim());
+    var a = wrapText(ctx, e1 ? "－" : String(v1), 388 - 40, ROW_FS, 500);
+    var b = wrapText(ctx, e2 ? "－" : String(v2), 388 - 40, ROW_FS, 500);
+    var h = Math.max(ROW_MIN, a.length * ROW_LH + ROW_PADY * 2, b.length * ROW_LH + ROW_PADY * 2);
+    ensure(h);
+    drawRow([
+      { x: M, w: LW, label: l1 },
+      { x: M + LW, w: 388, lines: a, color: e1 ? "#9ca3af" : COL.text },
+      { x: M + LW + 388, w: LW, label: l2 },
+      { x: M + LW + 388 + LW, w: 388, lines: b, color: e2 ? "#9ca3af" : COL.text }
+    ], h);
+    y += h;
+  }
+
+  function testResultRow(){
+    var label = rec.testResult || "";
+    var memo = (rec.testMemo || "").trim();
+    var valueW = CW - LW;
+    var st = RES_STYLE[label] || { bg: "#e5e7eb", bd: "#6b7280", fg: "#1f2937", icon: "✓" };
+    var chipText = label ? (st.icon + " " + label) : "";
+    var chipW = 0, chipH = label ? 46 : 0;
+    if (label){
+      setFont(ctx, 25, 800);
+      chipW = ctx.measureText(chipText).width + 38;
+    }
+    var mLines = [];
+    if (memo){
+      setFont(ctx, ROW_FS, 500);
+      mLines = wrapLines(ctx, memo, valueW - 40);
+    }
+    if (!label && !memo){
+      ensure(ROW_MIN);
+      drawRow([
+        { x: M, w: LW, label: "시운전 결과" },
+        { x: M + LW, w: valueW, lines: ["－"], color: "#9ca3af" }
+      ], ROW_MIN);
+      y += ROW_MIN;
+      return;
+    }
+    var h = ROW_PADY;
+    if (label) h += chipH;
+    if (memo){ if (label) h += 8; h += mLines.length * ROW_LH; }
+    h += ROW_PADY;
+    h = Math.max(h, ROW_MIN);
+    ensure(h);
+    drawRow([
+      { x: M, w: LW, label: "시운전 결과" },
+      { x: M + LW, w: valueW, custom: function(cx, cw, cy, ch){
+          var cyy = cy + ROW_PADY;
+          if (label){
+            setFont(ctx, 25, 800);
+            rr(ctx, cx + 20, cyy, chipW, chipH, 10);
+            ctx.fillStyle = st.bg; ctx.fill();
+            ctx.strokeStyle = st.bd; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = st.fg;
+            ctx.textAlign = "left"; ctx.textBaseline = "middle";
+            ft(ctx, chipText, cx + 20 + 19, cyy + chipH / 2 + 1);
+            ctx.textBaseline = "alphabetic";
+            cyy += chipH + 8;
+          }
+          if (memo){
+            setFont(ctx, ROW_FS, 500);
+            ctx.fillStyle = COL.text;
+            for (var i = 0; i < mLines.length; i++){
+              ft(ctx, mLines[i], cx + 20, cyy + ROW_FS + 2 + i * ROW_LH);
+            }
+          }
+        }
+      }
+    ], h);
+    y += h;
+  }
+
+  /* ---- 사진 구역 ---- */
+  function photoCols(n){ return n <= 1 ? 1 : 2; }
+
+  function drawPhotoHeader(top, lt, rt, cont){
+    var colW = CW / 2, headerH = 60;
+    ctx.fillStyle = COL.red;
+    ctx.fillRect(M, top, colW, headerH);
+    ctx.fillStyle = COL.blue;
+    ctx.fillRect(M + colW + 2, top, colW - 2, headerH);
+    setFont(ctx, 30, 800);
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ft(ctx, lt + (cont ? " (계속)" : ""), M + colW / 2, top + headerH / 2 + 1);
+    ft(ctx, rt + (cont ? " (계속)" : ""), M + colW + 2 + (colW - 2) / 2, top + headerH / 2 + 1);
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  }
+
+  function drawPhotoFrame(top, bot){
+    var colW = CW / 2, headerH = 60;
+    ctx.strokeStyle = COL.line;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(M + 1, top + 1, CW - 2, bot - top - 2);
+    ctx.beginPath();
+    ctx.moveTo(M + colW, top + headerH);
+    ctx.lineTo(M + colW, bot);
+    ctx.stroke();
+  }
+
+  function drawPhotoCell(img, x, top, w, h, cap, idx, detail){
+    rr(ctx, x, top, w, h, 8);
+    ctx.fillStyle = COL.photoBg; ctx.fill();
+    ctx.strokeStyle = COL.photoLine; ctx.lineWidth = 1.5; ctx.stroke();
+    var p = 5;
+    if (img && img.naturalWidth){
+      var aw = w - 2 * p, ah = h - 2 * p;
+      var s = Math.min(aw / img.naturalWidth, ah / img.naturalHeight);
+      var dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+      ctx.drawImage(img, x + p + (aw - dw) / 2, top + p + (ah - dh) / 2, dw, dh);
+    } else {
+      setFont(ctx, 22, 700);
+      ctx.fillStyle = "#9aa7b8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ft(ctx, "사진 없음", x + w / 2, top + h / 2);
+      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    }
+    // 번호 배지
+    ctx.beginPath();
+    ctx.arc(x + 21, top + 21, 15, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(15,23,42,.82)"; ctx.fill();
+    setFont(ctx, 19, 800);
+    ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ft(ctx, String(idx + 1), x + 21, top + 22);
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    if (detail){
+      var t = (cap || "").trim();
+      if (t){
+        setFont(ctx, 20, 600);
+        ctx.fillStyle = COL.sub;
+        var full = (idx + 1) + ". " + t;
+        var ls = wrapLines(ctx, full, w - 6);
+        if (ls.length > 2){
+          var l2 = ls[1];
+          while (l2.length > 1 && ctx.measureText(l2 + "…").width > w - 6) l2 = l2.slice(0, -1);
+          ls = [ls[0], l2 + "…"];
+        }
+        for (var li = 0; li < ls.length && li < 2; li++){
+          ft(ctx, ls[li], x + 2, top + h + 25 + li * 26);
+        }
+      }
+    }
+  }
+
+  function photoSection(){
+    var before = Array.isArray(rec.before) ? rec.before : [];
+    var after = Array.isArray(rec.after) ? rec.after : [];
+    return Promise.all([
+      Promise.all(before.map(function(p){ return loadPhoto(p.data); })),
+      Promise.all(after.map(function(p){ return loadPhoto(p.data); }))
+    ]).then(function(all){
+      var imgsB = all[0], imgsA = all[1];
+      var colW = CW / 2, pad = 14, gap = 10, headerH = 60;
+      var rowsB = before.length ? Math.ceil(before.length / photoCols(before.length)) : 0;
+      var rowsA = after.length ? Math.ceil(after.length / photoCols(after.length)) : 0;
+      var rows = Math.max(1, rowsB, rowsA);
+      var maxN = Math.max(before.length, after.length);
+      var cellH = rows === 1 ? 420 : rows === 2 ? 285 : rows === 3 ? 230 : rows === 4 ? 205 : 190;
+      if (maxN <= 1 && rows === 1) cellH = 460;
+      var capH = mode === "detail" ? 58 : 0;
+      var bandH = cellH + capH;
+
+      function drawHeader(top, cont){ drawPhotoHeader(top, "수리 전 (Before)", "수리 후 (After)", cont); }
+
+      function drawCell(img, x, top, w, cap, idx){
+        drawPhotoCell(img, x, top, w, cellH, cap, idx, mode === "detail");
+      }
+
+      function drawSideRow(side, r){
+        var colX = side === "before" ? M : M + colW;
+        var innerX = colX + pad, innerW = colW - 2 * pad;
+        var arr = side === "before" ? before : after;
+        var imgs = side === "before" ? imgsB : imgsA;
+        var sideRows = side === "before" ? rowsB : rowsA;
+        var n = arr.length;
+        var rowTop = y;
+        if (n === 0){
+          if (r === 0){
+            rr(ctx, innerX, rowTop, innerW, cellH, 8);
+            ctx.fillStyle = "#f8fafc"; ctx.fill();
+            ctx.setLineDash([8, 6]);
+            ctx.strokeStyle = "#c3cfdd"; ctx.lineWidth = 2; ctx.stroke();
+            ctx.setLineDash([]);
+            setFont(ctx, 26, 700);
+            ctx.fillStyle = "#9aa7b8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ft(ctx, side === "before" ? "수리 전 사진 없음" : "수리 후 사진 없음", colX + colW / 2, rowTop + cellH / 2);
+            ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+          }
+          return;
+        }
+        var cols = photoCols(n);
+        var cellW = cols === 1 ? innerW : (innerW - gap) / 2;
+        for (var c = 0; c < cols; c++){
+          var idx = r * cols + c;
+          if (idx >= n) continue;
+          var x = innerX + c * (cellW + gap);
+          if (cols === 2 && r === sideRows - 1 && (n % 2 === 1) && c === 0 && idx === n - 1){
+            x = innerX + (cellW + gap) / 2; // 홀수 마지막 사진은 가운데로
+          }
+          drawCell(imgs[idx], x, rowTop, cellW, arr[idx].cap, idx);
+        }
+      }
+
+      if (y + headerH + bandH > BOTTOM && y > M + 1) newPage();
+      var secTop = y;
+      drawHeader(secTop, false);
+      y += headerH;
+
+      for (var r = 0; r < rows; r++){
+        if (y + bandH > BOTTOM && y > secTop + headerH){
+          drawPhotoFrame(secTop, y - (r > 0 ? gap : 0));
+          newPage();
+          secTop = y;
+          drawHeader(secTop, true);
+          y += headerH;
+        }
+        drawSideRow("before", r);
+        drawSideRow("after", r);
+        y += bandH + (r < rows - 1 ? gap : 0);
+      }
+      drawPhotoFrame(secTop, y);
+      y += 22;
+    });
+  }
+
+  /* ---- 1페이지 시작 ---- */
+  newPage();
+
+  // 제목
+  setFont(ctx, 50, 900);
+  ctx.fillStyle = COL.title;
+  ctx.textAlign = "center";
+  ft(ctx, "설비 수리 전·후 보고서", W / 2, M + 44);
+  ctx.textAlign = "left";
+  y = M + 88;
+
+  // 작성일 · 작성자
+  kv2Row("작성일", rec.date || "", "작성자", rec.author || "");
+
+  // 내부용 상세: 작성 시각 · 보고서 번호
+  if (mode === "detail"){
+    kv2Row("작성 시각", fmtDateTime(rec.createdAt, true), "보고서 번호", shortId(rec.id));
+  }
+
+  kvRow("설비명", rec.equip || "", 800);
+  kvRow("고장 원인", rec.cause || "");
+  kvRow("수리 조치", rec.action || "");
+
+  return photoSection().then(function(){
+    kvRow("교체 부품", rec.parts || "");
+    testResultRow();
+    if (mode === "detail"){
+      kvRow("임시조치·메모", rec.memo || "");
+    }
+
+    // 페이지 꼬리말
+    pages.forEach(function(c, i){
+      var x = c.getContext("2d");
+      x.setTransform(S, 0, 0, S, 0, 0);
+      x.strokeStyle = "#d7dee8"; x.lineWidth = 1.5;
+      x.beginPath(); x.moveTo(M, H - 78); x.lineTo(W - M, H - 78); x.stroke();
+      setFont(x, 21, 600);
+      x.fillStyle = "#64748b";
+      x.textAlign = "left"; x.textBaseline = "alphabetic";
+      var leftText = mode === "detail"
+        ? ("내부용 상세 · " + shortId(rec.id) + " · 출력 " + fmtDateTime(new Date().toISOString()))
+        : "㈜동신 · 설비 수리 전·후 보고서";
+      ft(x, leftText, M, H - 46);
+      x.textAlign = "right";
+      ft(x, (i + 1) + " / " + pages.length, W - M, H - 46);
+      x.textAlign = "left";
+    });
+
+    return pages;
+  });
+}
+
+function canvasBlob(canvas, type, q){
+  return new Promise(function(res, rej){
+    canvas.toBlob(function(b){ b ? res(b) : rej(new Error("이미지 생성 실패")); }, type, q);
+  });
+}
+
+/* =========================================================
+   7. 문서 미리보기 모달 · 내보내기
+   ========================================================= */
+var currentDocRec = null;
+var currentDocMode = "clean";
+var currentDoc = null;
+var docRenderSeq = 0;
+
+function updateModeUI(){
+  $$(".mtb").forEach(function(b){ b.classList.toggle("active", b.dataset.mode === currentDocMode); });
+  $("#modeDesc").textContent = currentDocMode === "clean"
+    ? "보고용 깔끔 — 결과·핵심 위주 (사진 설명·작성 시각·메모 숨김). 외부 보고·거래처 전송용"
+    : "내부용 상세 — 작성 시각·보고서 번호·사진 설명·임시조치/메모까지 전체 기록";
+}
+
+function showDoc(rec, mode){
+  currentDocRec = rec;
+  currentDocMode = mode;
+  updateModeUI();
+  showBusy("보고서 만드는 중…");
+  var my = ++docRenderSeq;
+  return renderDocPages(rec, mode).then(function(pages){
+    return Promise.all(pages.map(function(c){ return canvasBlob(c, "image/jpeg", 0.92); })).then(function(blobs){
+      if (my !== docRenderSeq) return;
+      var urls = blobs.map(function(b){ return URL.createObjectURL(b); });
+      if (currentDoc && currentDoc.urls){
+        currentDoc.urls.forEach(function(u){ try { URL.revokeObjectURL(u); } catch(e){} });
+      }
+      currentDoc = {
+        rec: rec, mode: mode,
+        pages: pages.map(function(c, i){ return { canvas: c, blob: blobs[i], url: urls[i] }; }),
+        urls: urls
+      };
+      var sc = $("#docScroll");
+      sc.innerHTML = "";
+      currentDoc.pages.forEach(function(p, i){
+        var im = document.createElement("img");
+        im.className = "docpage";
+        im.alt = "보고서 " + (i + 1) + "페이지";
+        im.src = p.url;
+        sc.appendChild(im);
+      });
+      sc.scrollTop = 0;
+    });
+  }).catch(function(e){
+    console.error(e);
+    toast("문서를 만드는 중 오류: " + ((e && e.message) || e), 4000);
+  }).then(function(){
+    if (my === docRenderSeq) hideBusy();
+  });
+}
+
+function openDocModal(rec){
+  $("#docModal").classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  return showDoc(rec, "clean");
+}
+function closeDocModal(){
+  $("#docModal").classList.add("hidden");
+  document.body.classList.remove("modal-open");
+  docRenderSeq++; // 진행 중 렌더 무효화
+  hideBusy();
+}
+
+function safeName(s){
+  return String(s || "").replace(/[\\/:*?"<>|\s]+/g, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30) || "설비";
+}
+function docFileBase(){
+  var rec = currentDoc.rec;
+  return "설비수리보고서_" + (rec.date || todayStr()) + "_" + safeName(rec.equip) + "_" + (currentDoc.mode === "detail" ? "내부용" : "보고용");
+}
+
+function saveImages(){
+  if (!currentDoc) return Promise.resolve();
+  var base = docFileBase();
+  var n = currentDoc.pages.length;
+  var chain = Promise.resolve();
+  currentDoc.pages.forEach(function(p, i){
+    chain = chain.then(function(){
+      var a = document.createElement("a");
+      a.href = p.url;
+      a.download = (n > 1 ? base + "_" + (i + 1) : base) + ".jpg";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return sleep(i < n - 1 ? 450 : 0);
+    });
+  });
+  return chain.then(function(){
+    toast("보고서 이미지 " + n + "장을 저장했어요 · 다운로드/갤러리에서 확인하세요", 3200);
+  });
+}
+
+function shareDoc(){
+  if (!currentDoc) return Promise.resolve();
+  var p = currentDoc.pages[0];
+  var fname = docFileBase() + ".jpg";
+  var file;
+  try {
+    file = new File([p.blob], fname, { type: "image/jpeg" });
+  } catch(e){
+    toast("공유 파일을 만들지 못했어요 · 이미지로 저장합니다", 3600);
+    return saveImages();
+  }
+  var can = false;
+  try {
+    can = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+  } catch(e){ can = false; }
+  if (!can){
+    toast("이 브라우저는 카톡 공유를 지원하지 않아요 · 이미지로 저장합니다", 3600);
+    return saveImages();
+  }
+  if (currentDoc.pages.length > 1){
+    toast("여러 장은 「보고서 이미지 저장」으로 모두 받을 수 있어요 · 첫 페이지를 공유합니다", 3000);
+  }
+  // navigator.share({ files: [file] }) 단독 호출
+  return navigator.share({ files: [file] }).then(function(){
+    toast("공유 창을 열었어요 · 카톡 선택", 2600);
+  }).catch(function(err){
+    if (err && err.name === "AbortError"){
+      toast("공유를 취소했어요");
+      return;
+    }
+    toast("공유 실패 (" + ((err && err.name) || "오류") + ": " + ((err && err.message) || "") + ") · 이미지로 저장합니다", 4800);
+    return saveImages();
+  });
+}
+
+function printDoc(){
+  if (!currentDoc) return Promise.resolve();
+  var pa = $("#printArea");
+  pa.innerHTML = "";
+  currentDoc.pages.forEach(function(p){
+    var im = document.createElement("img");
+    im.src = p.url;
+    pa.appendChild(im);
+  });
+  var imgs = Array.prototype.slice.call(pa.querySelectorAll("img"));
+  return Promise.all(imgs.map(function(im){
+    return (im.decode ? im.decode().catch(function(){}) : Promise.resolve());
+  })).then(function(){
+    window.print();
+  });
+}
+
+/* =========================================================
+   8. 초안 복원 · 초기화 · 이벤트
+   ========================================================= */
+function restoreDraft(){
+  return idbGet("drafts", "current").then(function(d){
+    if (!d) return;
+    var has = ["equip", "cause", "action", "parts", "testResult", "testMemo", "memo"].some(function(k){ return !!(d[k] && String(d[k]).trim()); }) ||
+              ((d.before && d.before.length) || (d.after && d.after.length));
+    if (!has) return;
+    state = {
+      id: d.editId || null,
+      createdAt: d.createdAt || null,
+      date: d.date || todayStr(),
+      author: d.author || lsGet(LS_AUTHOR) || "",
+      equip: d.equip || "", cause: d.cause || "", action: d.action || "", parts: d.parts || "",
+      testResult: d.testResult || "", testMemo: d.testMemo || "", memo: d.memo || "",
+      before: (d.before || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; }),
+      after: (d.after || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; })
+    };
+    fillForm();
+    toast("작성 중이던 내용을 불러왔어요", 2600);
+  }).catch(function(e){ console.warn("초안 복원 실패", e); });
+}
+
+function bindEvents(){
+  // 텍스트 필드
+  [["#fDate", "date"], ["#fAuthor", "author"], ["#fEquip", "equip"], ["#fCause", "cause"],
+   ["#fAction", "action"], ["#fParts", "parts"], ["#fTestMemo", "testMemo"], ["#fMemo", "memo"]].forEach(function(pair){
+    var el = $(pair[0]), key = pair[1];
+    el.addEventListener("input", function(){
+      state[key] = el.value;
+      if (key === "author") lsSet(LS_AUTHOR, el.value.trim());
+      if (key === "equip") syncHoChips();
+      scheduleDraft();
+    });
+  });
+
+  // 시운전 결과 칩
+  $$("#testChips .chip").forEach(function(b){
+    b.addEventListener("click", function(){
+      var v = b.dataset.v;
+      state.testResult = (state.testResult === v) ? "" : v;
+      syncTestChips();
+      scheduleDraft();
+    });
+  });
+
+  // 사진 입력
+  bindPhotoInputs("before");
+  bindPhotoInputs("after");
+
+  // 탭
+  $("#tabBtnWrite").addEventListener("click", function(){
+    if (activeTab === "write"){
+      if (hasContent() && !confirm("새 보고서를 시작할까요?\n지금 화면의 내용은 지워집니다.")) return;
+      startNewReport();
+      return;
+    }
+    switchTab("write");
+  });
+  $("#tabBtnHistory").addEventListener("click", function(){ switchTab("history"); });
+
+  $("#btnNewFromEdit").addEventListener("click", function(){
+    if (hasContent() && !confirm("새 보고서를 시작할까요?\n지금 화면의 내용은 지워집니다.")) return;
+    startNewReport();
+  });
+
+  // 이력 버튼
+  $("#historyList").addEventListener("click", function(ev){
+    var btn = ev.target.closest("button[data-act]");
+    if (!btn) return;
+    var card = btn.closest(".hcard");
+    var id = card && card.dataset.id;
+    var rec = historyCache.find(function(r){ return r.id === id; });
+    if (!rec) return;
+    var act = btn.dataset.act;
+    if (act === "doc"){
+      openDocModal(rec);
+    } else if (act === "edit"){
+      loadRecordIntoForm(rec);
+    } else if (act === "del"){
+      if (!confirm("「" + (rec.equip || "보고서") + "」 " + (rec.date || "") + "를 삭제할까요?\n삭제하면 되돌릴 수 없습니다.")) return;
+      idbDel("reports", id).then(function(){
+        if (state.id === id){ state.id = null; state.createdAt = null; updateEditBanner(); }
+        return refreshHistory();
+      }).then(function(){ toast("삭제했어요"); }).catch(function(){ toast("삭제하지 못했어요"); });
+    }
+  });
+
+  // 저장 · 전환
+  $("#btnSave").addEventListener("click", function(){
+    saveCurrent().then(function(rec){ if (rec) toast("저장했어요 · 📚 저장 이력에 들어 있어요"); });
+  });
+  $("#btnConvert").addEventListener("click", function(){
+    var btn = $("#btnConvert");
+    btn.disabled = true;
+    saveCurrent().then(function(rec){
+      btn.disabled = false;
+      if (rec) openDocModal(rec);
+    });
+  });
+
+  // 문서 모달
+  $("#docClose").addEventListener("click", closeDocModal);
+  $$(".mtb").forEach(function(b){
+    b.addEventListener("click", function(){
+      if (!currentDocRec || b.dataset.mode === currentDocMode) return;
+      showDoc(currentDocRec, b.dataset.mode);
+    });
+  });
+  $("#btnImg").addEventListener("click", saveImages);
+  $("#btnShare").addEventListener("click", shareDoc);
+  $("#btnPrint").addEventListener("click", printDoc);
+  document.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && !$("#docModal").classList.contains("hidden")) closeDocModal();
+  });
+}
+
+/* PWA 설치 버튼 */
+var deferredPrompt = null;
+function setupInstall(){
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault();
+    deferredPrompt = e;
+    $("#installBtn").classList.remove("hidden");
+  });
+  $("#installBtn").addEventListener("click", function(){
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    var p = deferredPrompt;
+    deferredPrompt = null;
+    $("#installBtn").classList.add("hidden");
+    if (p.userChoice && p.userChoice.then) p.userChoice.catch(function(){});
+  });
+  window.addEventListener("appinstalled", function(){
+    $("#installBtn").classList.add("hidden");
+    toast("홈 화면에 설치했어요", 2600);
+  });
+}
+
+function registerSW(){
+  if (!("serviceWorker" in navigator)) return;
+  window.addEventListener("load", function(){
+    function warm(){ try { if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: "warm" }); } catch(e){} }
+    navigator.serviceWorker.register("./sw.js", { scope: "./" }).then(function(){
+      warm();
+      navigator.serviceWorker.addEventListener("controllerchange", warm);
+    }).catch(function(e){ console.warn("SW 등록 실패", e); });
+    warm();
+  });
+}
+
+/* =========================================================
+   9. 시작
+   ========================================================= */
+function init(){
+  buildHoChips();
+  bindEvents();
+  setupInstall();
+  registerSW();
+  fillForm();
+  refreshHistory().then(function(){ return restoreDraft(); }).catch(function(e){ console.warn(e); });
+}
+init();
+
+})();
+</script>
+</body>
+</html>
