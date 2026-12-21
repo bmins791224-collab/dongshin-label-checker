@@ -73,6 +73,17 @@ input,textarea{font-family:inherit;}
 .chip[data-v="부품 대기"].on{background:linear-gradient(135deg,#1d4ed8,#3b82f6);border-color:#60a5fa;}
 .chip[data-v="재발생"].on,.chip[data-v="수리 불가"].on{background:linear-gradient(135deg,#b91c1c,#ef4444);border-color:#f87171;}
 
+/* ---------- 수리 구분 칩 (직접 수리 / 업체 의뢰) ---------- */
+.rtchips{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.rtchip{height:54px;border-radius:14px;background:#0d1729;border:1.5px solid #334a6e;font-size:16.5px;font-weight:900;color:#cbd8ee;display:flex;align-items:center;justify-content:center;gap:5px;letter-spacing:-.4px;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.25);}
+.rtchip:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25);}
+.rtchip.on[data-v="direct"]{background:linear-gradient(135deg,#1d4ed8,#0284c7);border-color:#38bdf8;color:#fff;}
+.rtchip.on[data-v="vendor"]{background:linear-gradient(135deg,#c2410c,#f97316);border-color:#fdba74;color:#fff;}
+.vendorbox{background:#0d1729;border:1.5px dashed #f97316;border-radius:14px;padding:11px 10px;display:flex;flex-direction:column;gap:10px;}
+.vendorbox .vnote{font-size:11.5px;font-weight:700;color:#fdba74;line-height:1.4;}
+.qhint{font-size:11.5px;font-weight:700;color:#9fb6d9;line-height:1.4;}
+.qhint b{color:#ffedd5;font-weight:900;}
+
 /* ---------- 사진 카드 ---------- */
 .photo-card{padding:12px;gap:9px;}
 .photo-card.before{border-color:#7f2a2a;background:linear-gradient(180deg,#1f1420 0%,var(--panel) 46%);}
@@ -118,7 +129,11 @@ input,textarea{font-family:inherit;}
 .hres.warn{background:#3b2604;border-color:#d97706;color:#fbbf24;}
 .hres.wait{background:#0c2340;border-color:#2563eb;color:#93c5fd;}
 .hres.bad{background:#3b0a0a;border-color:#dc2626;color:#fca5a5;}
+.htype{font-size:11px;font-weight:900;padding:3px 7px;border-radius:7px;white-space:nowrap;border:1px solid;flex:none;line-height:1.1;letter-spacing:-.1px;}
+.htype.direct{background:#0c2340;border-color:#3b82f6;color:#93c5fd;}
+.htype.vendor{background:#431a05;border-color:#f97316;color:#fdba74;}
 .hsub{font-size:12.5px;font-weight:700;color:var(--muted);}
+.hvendor{font-size:12.5px;font-weight:800;color:#fdba74;line-height:1.45;word-break:break-word;}
 .hphotos{display:flex;gap:8px;}
 .hph{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;background:#0d1729;border:1px solid #334a6e;flex:none;}
 .hph img{width:100%;height:100%;object-fit:cover;display:block;}
@@ -189,7 +204,7 @@ input,textarea{font-family:inherit;}
     <div class="brand">
       <span class="logo">🛠️</span>
       <span>수리보고서</span>
-      <span class="ver">v1</span>
+      <span class="ver">v2</span>
     </div>
     <div class="topbtns">
       <button type="button" id="installBtn" class="tbtn hidden">📲 설치</button>
@@ -224,6 +239,36 @@ input,textarea{font-family:inherit;}
         <span>설비명 <small>1~26호기 버튼 또는 직접 입력 (예: 프레스 5호기, 전동 스태커)</small></span>
         <input type="text" id="fEquip" placeholder="설비명을 입력하세요" autocomplete="off">
         <div class="chips ho" id="hoChips"></div>
+      </div>
+
+      <div class="field">
+        <span>수리 구분 <small>직접 수리 또는 업체 의뢰 선택</small></span>
+        <div class="rtchips" id="repairTypeChips">
+          <button type="button" class="rtchip on" data-v="direct" id="rtDirect">🔧 직접 수리</button>
+          <button type="button" class="rtchip" data-v="vendor" id="rtVendor">🏢 업체 의뢰</button>
+        </div>
+      </div>
+
+      <div class="vendorbox hidden" id="vendorBox">
+        <label class="field">
+          <span>의뢰 업체명 <small>보고서에 표시</small></span>
+          <input type="text" id="fVendor" placeholder="예: OO기계, OO정밀" autocomplete="off" enterkeyhint="done">
+        </label>
+        <div class="row2">
+          <label class="field">
+            <span>수리 일정 <small>날짜</small></span>
+            <input type="date" id="fSchedDate">
+          </label>
+          <label class="field">
+            <span>시간·메모 <small>선택</small></span>
+            <input type="text" id="fSchedMemo" placeholder="예: 오전 방문" autocomplete="off">
+          </label>
+        </div>
+        <label class="field">
+          <span>견적가 <small>금액 · VAT 별도 등 메모 가능</small></span>
+          <input type="text" id="fQuote" placeholder="예: 350,000원 · VAT 별도" autocomplete="off" enterkeyhint="done">
+          <div class="qhint" id="quoteHint">숫자만 입력하면 <b>350,000원</b>처럼 콤마·원을 자동으로 붙여 드려요</div>
+        </label>
       </div>
 
       <label class="field">
@@ -448,16 +493,18 @@ function blankState(){
     id: null, createdAt: null,
     date: todayStr(), author: lsGet(LS_AUTHOR) || "",
     equip: "", cause: "", action: "", parts: "",
+    repairType: "direct", vendor: "", schedDate: "", schedMemo: "", quote: "",
     testResult: "", testMemo: "", memo: "",
     before: [], after: []
   };
 }
+function repairTypeOf(rec){ return (rec && rec.repairType === "vendor") ? "vendor" : "direct"; }
 var state = blankState();
 var activeTab = "write";
 var historyCache = [];
 
 function hasContent(){
-  return !!(state.equip || state.cause || state.action || state.parts || state.testResult || state.testMemo || state.memo || state.before.length || state.after.length);
+  return !!(state.equip || state.cause || state.action || state.parts || state.testResult || state.testMemo || state.memo || state.repairType === "vendor" || state.vendor || state.schedDate || state.schedMemo || state.quote || state.before.length || state.after.length);
 }
 function stateToRecord(){
   var now = new Date().toISOString();
@@ -468,6 +515,11 @@ function stateToRecord(){
     date: state.date || todayStr(),
     author: (state.author || "").trim(),
     equip: (state.equip || "").trim(),
+    repairType: state.repairType === "vendor" ? "vendor" : "direct",
+    vendor: (state.vendor || "").trim(),
+    schedDate: (state.schedDate || "").trim(),
+    schedMemo: (state.schedMemo || "").trim(),
+    quote: (state.quote || "").trim(),
     cause: (state.cause || "").trim(),
     action: (state.action || "").trim(),
     parts: (state.parts || "").trim(),
@@ -525,11 +577,47 @@ function syncTestChips(){
     b.classList.toggle("on", b.dataset.v === state.testResult);
   });
 }
+function syncRepairType(){
+  var isV = state.repairType === "vendor";
+  $$("#repairTypeChips .rtchip").forEach(function(b){
+    b.classList.toggle("on", b.dataset.v === (isV ? "vendor" : "direct"));
+  });
+  $("#vendorBox").classList.toggle("hidden", !isV);
+}
+
+/* 견적가: 숫자만 치면 350,000원처럼 콤마·원을 붙여 안내 */
+function formatQuoteDigits(raw){
+  var digits = String(raw || "").replace(/[^0-9]/g, "");
+  if (!digits) return "";
+  digits = digits.replace(/^0+(?=\d)/, "").slice(0, 12);
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "원";
+}
+function isPlainQuote(v){ return /^[0-9,\s원₩]+$/.test(v); }
+function updateQuoteHint(){
+  var el = $("#fQuote"), hint = $("#quoteHint");
+  if (!el || !hint) return;
+  var v = (el.value || "").trim();
+  if (!v){ hint.innerHTML = "숫자만 입력하면 <b>350,000원</b>처럼 콤마·원을 자동으로 붙여 드려요"; return; }
+  hint.innerHTML = "보고서 표시: <b>" + escHtml(isPlainQuote(v) ? formatQuoteDigits(v) : v) + "</b>";
+}
+function normalizeQuote(){
+  var el = $("#fQuote"), v = (el.value || "").trim();
+  if (v && isPlainQuote(v)){
+    var f = formatQuoteDigits(v);
+    if (f && f !== v){ el.value = f; state.quote = f; scheduleDraft(); }
+  }
+  updateQuoteHint();
+}
 
 function fillForm(){
   $("#fDate").value = state.date || todayStr();
   $("#fAuthor").value = state.author || "";
   $("#fEquip").value = state.equip || "";
+  $("#fVendor").value = state.vendor || "";
+  $("#fSchedDate").value = state.schedDate || "";
+  $("#fSchedMemo").value = state.schedMemo || "";
+  $("#fQuote").value = state.quote || "";
+  updateQuoteHint();
   $("#fCause").value = state.cause || "";
   $("#fAction").value = state.action || "";
   $("#fParts").value = state.parts || "";
@@ -537,6 +625,7 @@ function fillForm(){
   $("#fMemo").value = state.memo || "";
   syncHoChips();
   syncTestChips();
+  syncRepairType();
   renderPhotos();
   updateEditBanner();
 }
@@ -689,15 +778,24 @@ function refreshHistory(){
     }
     box.innerHTML = historyCache.map(function(r){
       var st = RES_STYLE[r.testResult] || null;
+      var rt = repairTypeOf(r);
       var b = r.before || [], a = r.after || [];
       var thumbs = [];
       if (b[0]) thumbs.push('<div class="hph b"><img src="' + b[0].data + '" alt=""><span class="tag">전</span></div>');
       if (a[0]) thumbs.push('<div class="hph a"><img src="' + a[0].data + '" alt=""><span class="tag">후</span></div>');
       if (b.length + a.length > 2) thumbs.push('<div class="hph more">+' + (b.length + a.length - 2) + '</div>');
+      var sub = escHtml(r.date || "") + ' · ' + escHtml(r.author || "작성자 없음") + ' · 수리 전 ' + b.length + '장 / 후 ' + a.length + '장';
+      var vsum = "";
+      if (rt === "vendor"){
+        vsum = [ (r.vendor || "").trim(), [ (r.schedDate || "").trim(), (r.schedMemo || "").trim() ].filter(Boolean).join(" "), (r.quote || "").trim() ]
+          .filter(Boolean).join(" · ") || "업체 의뢰";
+      }
       return '<article class="hcard" data-id="' + escHtml(r.id) + '">' +
-        '<div class="htop"><div class="hequip">' + escHtml(r.equip || "설비명 없음") + '</div>' +
+        '<div class="htop"><span class="htype ' + rt + '">' + (rt === "vendor" ? "업체" : "직접") + '</span>' +
+        '<div class="hequip">' + escHtml(r.equip || "설비명 없음") + '</div>' +
         (st ? '<span class="hres ' + st.cls + '">' + st.icon + ' ' + escHtml(r.testResult) + '</span>' : '') + '</div>' +
-        '<div class="hsub">' + escHtml(r.date || "") + ' · ' + escHtml(r.author || "작성자 없음") + ' · 수리 전 ' + b.length + '장 / 후 ' + a.length + '장</div>' +
+        '<div class="hsub">' + sub + '</div>' +
+        (vsum ? '<div class="hvendor">🏢 ' + escHtml(vsum) + '</div>' : '') +
         (thumbs.length ? '<div class="hphotos">' + thumbs.join("") + '</div>' : '') +
         '<div class="hacts">' +
           '<button type="button" class="primary" data-act="doc">📄 보고서</button>' +
@@ -718,6 +816,8 @@ function loadRecordIntoForm(rec){
     date: rec.date || todayStr(),
     author: rec.author || lsGet(LS_AUTHOR) || "",
     equip: rec.equip || "", cause: rec.cause || "", action: rec.action || "", parts: rec.parts || "",
+    repairType: repairTypeOf(rec), vendor: rec.vendor || "",
+    schedDate: rec.schedDate || rec.dueDate || "", schedMemo: rec.schedMemo || "", quote: rec.quote || rec.amount || "",
     testResult: rec.testResult || "", testMemo: rec.testMemo || "", memo: rec.memo || "",
     before: (rec.before || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; }),
     after: (rec.after || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; })
@@ -912,7 +1012,9 @@ function renderDocPages(rec, mode){
     });
     cells.forEach(function(c){
       if (c.label != null){
-        setFont(ctx, 25, 800);
+        var lfs = 25;
+        setFont(ctx, lfs, 800);
+        while (lfs > 14 && ctx.measureText(c.label).width > c.w - 14){ lfs--; setFont(ctx, lfs, 800); }
         ctx.fillStyle = "#1c3a5e";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -941,7 +1043,7 @@ function renderDocPages(rec, mode){
     }
   }
 
-  function kvRow(label, value, weight){
+  function kvRow(label, value, weight, color){
     var txt = (value != null && String(value).trim() !== "") ? String(value) : "－";
     var empty = txt === "－";
     var lines = wrapText(ctx, txt, CW - LW - 40, ROW_FS, weight || 500);
@@ -949,7 +1051,46 @@ function renderDocPages(rec, mode){
     ensure(h);
     drawRow([
       { x: M, w: LW, label: label },
-      { x: M + LW, w: CW - LW, lines: lines, weight: weight || 500, color: empty ? "#9ca3af" : COL.text }
+      { x: M + LW, w: CW - LW, lines: lines, weight: weight || 500, color: empty ? "#9ca3af" : (color || COL.text) }
+    ], h);
+    y += h;
+  }
+
+  /* ---- 설비명 + 수리 구분 배지 (직접 수리=파랑 / 업체 의뢰=주황) ---- */
+  function equipRow(){
+    var isVendor = repairTypeOf(rec) === "vendor";
+    var equipTxt = (rec.equip && String(rec.equip).trim()) ? String(rec.equip) : "－";
+    var emptyEquip = equipTxt === "－";
+    var bt = isVendor
+      ? { bg: "#ffedd5", bd: "#ea580c", fg: "#9a3412", txt: "🏢 업체 의뢰" }
+      : { bg: "#dbeafe", bd: "#2563eb", fg: "#1e40af", txt: "🔧 직접 수리" };
+    setFont(ctx, 25, 800);
+    var badgeW = ctx.measureText(bt.txt).width + 40;
+    var badgeH = 48;
+    var valueW = CW - LW;
+    var lines = wrapText(ctx, equipTxt, valueW - 20 - badgeW - 24 - 18, ROW_FS, 800);
+    var h = Math.max(ROW_MIN, lines.length * ROW_LH + ROW_PADY * 2, badgeH + 14);
+    ensure(h);
+    drawRow([
+      { x: M, w: LW, label: "설비명" },
+      { x: M + LW, w: valueW, custom: function(cx, cw, cy, ch){
+          setFont(ctx, ROW_FS, 800);
+          ctx.fillStyle = emptyEquip ? "#9ca3af" : COL.text;
+          for (var i = 0; i < lines.length; i++){
+            ft(ctx, lines[i], cx + 20, cy + ROW_PADY + ROW_FS + 2 + i * ROW_LH);
+          }
+          var bx = cx + cw - 20 - badgeW;
+          var by = cy + (ch - badgeH) / 2;
+          rr(ctx, bx, by, badgeW, badgeH, 11);
+          ctx.fillStyle = bt.bg; ctx.fill();
+          ctx.strokeStyle = bt.bd; ctx.lineWidth = 2; ctx.stroke();
+          setFont(ctx, 25, 800);
+          ctx.fillStyle = bt.fg;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ft(ctx, bt.txt, bx + badgeW / 2, by + badgeH / 2 + 1);
+          ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+        }
+      }
     ], h);
     y += h;
   }
@@ -1180,6 +1321,52 @@ function renderDocPages(rec, mode){
     });
   }
 
+  /* ---- 업체 의뢰 3칸 표: 의뢰 업체명 · 수리 일정 · 견적가 (깔끔/상세 모두 표시) ---- */
+  function vendorTable(){
+    var cols = [
+      { label: "의뢰 업체명", value: (rec.vendor || "").trim(), weight: 800, color: COL.text },
+      { label: "수리 일정", value: [ (rec.schedDate || "").trim(), (rec.schedMemo || "").trim() ].filter(Boolean).join(" "), weight: 700, color: COL.text },
+      { label: "견적가", value: (rec.quote || "").trim(), weight: 700, color: "#9a3412" }
+    ];
+    var colW = CW / 3, headH = 42, padX = 13, padY = 10, fs = 25, lh = 35;
+    var maxLines = 1;
+    cols.forEach(function(c){
+      c.empty = !c.value;
+      c.lines = wrapText(ctx, c.empty ? "－" : c.value, colW - padX * 2, fs, c.weight);
+      if (c.lines.length > maxLines) maxLines = c.lines.length;
+    });
+    var valH = Math.max(58, maxLines * lh + padY * 2);
+    var h = headH + valH;
+    ensure(h);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(M, y, CW, h);
+    ctx.fillStyle = COL.labelBg; ctx.fillRect(M, y, CW, headH);
+    // 칸 머리글
+    setFont(ctx, 23, 800);
+    ctx.fillStyle = "#1c3a5e";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    cols.forEach(function(c, i){
+      ft(ctx, c.label, M + i * colW + colW / 2, y + headH / 2 + 1);
+    });
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    // 값
+    cols.forEach(function(c, i){
+      setFont(ctx, fs, c.weight);
+      ctx.fillStyle = c.empty ? "#9ca3af" : c.color;
+      var x = M + i * colW + padX;
+      for (var li = 0; li < c.lines.length; li++){
+        ft(ctx, c.lines[li], x, y + headH + padY + fs + 2 + li * lh);
+      }
+    });
+    // 테두리·구분선
+    ctx.strokeStyle = COL.line; ctx.lineWidth = 2;
+    ctx.strokeRect(M + 1, y + 1, CW - 2, h - 2);
+    ctx.beginPath(); ctx.moveTo(M, y + headH); ctx.lineTo(M + CW, y + headH); ctx.stroke();
+    for (var k = 1; k < 3; k++){
+      ctx.beginPath(); ctx.moveTo(M + k * colW, y); ctx.lineTo(M + k * colW, y + h); ctx.stroke();
+    }
+    y += h;
+  }
+
   /* ---- 1페이지 시작 ---- */
   newPage();
 
@@ -1199,7 +1386,8 @@ function renderDocPages(rec, mode){
     kv2Row("작성 시각", fmtDateTime(rec.createdAt, true), "보고서 번호", shortId(rec.id));
   }
 
-  kvRow("설비명", rec.equip || "", 800);
+  equipRow();
+  if (repairTypeOf(rec) === "vendor") vendorTable();
   kvRow("고장 원인", rec.cause || "");
   kvRow("수리 조치", rec.action || "");
 
@@ -1389,7 +1577,8 @@ function printDoc(){
 function restoreDraft(){
   return idbGet("drafts", "current").then(function(d){
     if (!d) return;
-    var has = ["equip", "cause", "action", "parts", "testResult", "testMemo", "memo"].some(function(k){ return !!(d[k] && String(d[k]).trim()); }) ||
+    var has = ["equip", "cause", "action", "parts", "testResult", "testMemo", "memo", "vendor", "schedDate", "schedMemo", "quote"].some(function(k){ return !!(d[k] && String(d[k]).trim()); }) ||
+              d.repairType === "vendor" ||
               ((d.before && d.before.length) || (d.after && d.after.length));
     if (!has) return;
     state = {
@@ -1398,6 +1587,8 @@ function restoreDraft(){
       date: d.date || todayStr(),
       author: d.author || lsGet(LS_AUTHOR) || "",
       equip: d.equip || "", cause: d.cause || "", action: d.action || "", parts: d.parts || "",
+      repairType: repairTypeOf(d), vendor: d.vendor || "",
+      schedDate: d.schedDate || d.dueDate || "", schedMemo: d.schedMemo || "", quote: d.quote || d.amount || "",
       testResult: d.testResult || "", testMemo: d.testMemo || "", memo: d.memo || "",
       before: (d.before || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; }),
       after: (d.after || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; })
@@ -1410,12 +1601,28 @@ function restoreDraft(){
 function bindEvents(){
   // 텍스트 필드
   [["#fDate", "date"], ["#fAuthor", "author"], ["#fEquip", "equip"], ["#fCause", "cause"],
-   ["#fAction", "action"], ["#fParts", "parts"], ["#fTestMemo", "testMemo"], ["#fMemo", "memo"]].forEach(function(pair){
+   ["#fAction", "action"], ["#fParts", "parts"], ["#fTestMemo", "testMemo"], ["#fMemo", "memo"],
+   ["#fVendor", "vendor"], ["#fSchedDate", "schedDate"], ["#fSchedMemo", "schedMemo"], ["#fQuote", "quote"]].forEach(function(pair){
     var el = $(pair[0]), key = pair[1];
-    el.addEventListener("input", function(){
+    var onField = function(){
       state[key] = el.value;
       if (key === "author") lsSet(LS_AUTHOR, el.value.trim());
       if (key === "equip") syncHoChips();
+      scheduleDraft();
+    };
+    el.addEventListener("input", onField);
+    if (key === "schedDate") el.addEventListener("change", onField);
+  });
+
+  // 견적가: 입력 중 콤마·원 미리보기, 입력칸 포함하면 350,000원 자동 정리
+  $("#fQuote").addEventListener("input", updateQuoteHint);
+  $("#fQuote").addEventListener("blur", normalizeQuote);
+
+  // 수리 구분 칩 (직접 수리 / 업체 의뢰)
+  $$("#repairTypeChips .rtchip").forEach(function(b){
+    b.addEventListener("click", function(){
+      state.repairType = b.dataset.v === "vendor" ? "vendor" : "direct";
+      syncRepairType();
       scheduleDraft();
     });
   });
