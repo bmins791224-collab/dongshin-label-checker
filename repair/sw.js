@@ -2,7 +2,7 @@
    라벨검사 루트 SW(scope: ../)와 캐시 이름·범위를 분리한다.
    한 번 열면 아래 파일을 모두 캐시해서 현장에서 와이파이가 없어도 실행된다.
    사진과 작성 이력은 서버로 보내지 않고 사용자 폰(IndexedDB)에만 저장된다. */
-const CACHE_NAME = "dongshin-repair-v7"; /* v7: 사진이 많아도 보고서를 항상 딱 1장(긴 세로형 JPEG)으로 출력 — 미완료 추적·공유·밴드 문구·칩 기능 유지 */
+const CACHE_NAME = "dongshin-repair-v8"; /* v8: 사진 코멘트(깔끔 모드에서도 표시) + 업체명 자동 등록·원탭 선택 칩·+ 등록 버튼 */
 const ASSETS = [
   "./",
   "./index.html",
