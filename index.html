@@ -90,6 +90,13 @@ input{font-family:inherit;}
 .bi-cell .k{font-size:10.5px;font-weight:900;color:var(--muted);letter-spacing:.2px;}
 .bi-cell .v{font-size:15.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;line-height:1.25;}
 .bi-meta{font-size:11px;font-weight:700;color:var(--muted);margin-top:4px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.bi-meta.bad{color:#fca5a5;font-weight:900;}
+
+/* ---------- v5 바코드 날짜 형식 불량 경보 (① 기준 카드) ---------- */
+.card.datebad{border-color:#ef4444 !important;box-shadow:0 0 0 3px rgba(239,68,68,.32) !important;}
+.datewarn{display:flex;align-items:center;gap:7px;border-radius:12px;background:linear-gradient(90deg,#7f1d1d,#b91c1c);border:2px solid #f87171;color:#fff;padding:8px 10px;font-size:13.5px;font-weight:900;line-height:1.3;box-shadow:0 0 16px rgba(239,68,68,.45);animation:warnpulse .7s ease-in-out infinite alternate;}
+.datewarn .ico{font-size:17px;flex:none;}
+@keyframes warnpulse{0%{box-shadow:0 0 6px rgba(239,68,68,.35);}100%{box-shadow:0 0 20px rgba(239,68,68,.85);}}
 
 /* ---------- 릴 번호 범위 (선택 · 비우면 수량·BOX번호로 자동 계산) ---------- */
 .reel-range{display:flex;flex-direction:column;align-items:stretch;gap:4px;background:#0e1830;border:1.5px solid var(--line);border-radius:13px;padding:5px 8px 6px;}
@@ -293,7 +300,7 @@ input{font-family:inherit;}
 <body>
 <div id="app">
   <header class="topbar">
-    <div class="brand"><span class="logo">✓</span><span>라벨 일치 검사</span><span class="ver">v4</span></div>
+    <div class="brand"><span class="logo">✓</span><span>라벨 일치 검사</span><span class="ver">v5</span></div>
     <div class="topbtns">
       <button id="btnHistory" class="tbtn">📥 이력(CSV)</button>
       <button id="btnSettings" class="tbtn">⚙ 설정</button>
@@ -323,6 +330,7 @@ input{font-family:inherit;}
       <button id="btnBaseClear" class="ghostbtn">기준 초기화</button>
     </div>
     <div class="baseinfo" id="baseInfo"></div>
+    <div class="datewarn hidden" id="baseDateWarn" role="alert"></div>
     <div class="reel-range" id="reelRangeBox">
       <div class="rr-row">
         <div class="rr-lbl">릴 번호 범위<small>선택 · 직접 입력(수동)</small></div>
@@ -610,10 +618,61 @@ function fmtNum(v) {
   const n = Number(s);
   return isFinite(n) ? n.toLocaleString("en-US") : s;
 }
+/* ---------------- 📅 바코드 12D 제조일 검증 (v5) ----------------
+   현장 요구: "점이 찍히면 안돼거든 바코드 날짜만 찍혀야햐서"
+   → 12D 날짜는 순수 숫자 8자리 YYYYMMDD(실제 달력에 있는 날)만 정상.
+     점(.)·슬래시(/·)하이픈(-)·자리수 부족·없는 날짜는 전부 불량(NG). */
+/* 12D 뒤 날짜 원문을 그대로 읽는다 — 다음 식별자(4L 등)·공백·제어문자·끝에서 멈춤.
+   (2026.12.21 처럼 10자가 되면 고정 위치가 밀리므로 날짜 길이를 가정하지 않는다) */
+const RE_12D_RAW = /12D\s*\)?\s*(?:\(?\s*DATE\s*\)?|제조년월일)?\s*[:：]?\s*([0-9.\-\/]{1,20}?)(?=(?:4L|13Q|12D|1P|1T|9D|MLX)|[^0-9.\-\/]|$)/i;
+const RE_12D_RAW_ANY = /12D\s*\)?\s*(?:\(?\s*DATE\s*\)?|제조년월일)?\s*[:：]?\s*([A-Za-z0-9.\-\/]{1,20}?)(?=(?:4L|13Q|12D|1P|1T|9D|MLX)|[^0-9A-Za-z.\-\/]|$)/i;
+function read12DRaw(text) {
+  const s = String(text == null ? "" : text);
+  const m = s.match(RE_12D_RAW);
+  if (m) return m[1];
+  const m2 = s.match(RE_12D_RAW_ANY);   // 숫자·점·하이픈·슬래시가 아닌 문자가 온 경우도 원문 보존
+  return m2 ? m2[1] : "";
+}
+function isValidYmd(s) {
+  if (!/^\d{8}$/.test(String(s || ""))) return false;
+  const y = Number(s.slice(0, 4)), mo = Number(s.slice(4, 6)), d = Number(s.slice(6, 8));
+  if (y < 2000 || y > 2099 || mo < 1 || mo > 12 || d < 1) return false;
+  return d <= new Date(y, mo, 0).getDate();
+}
 function fmtDate(v) {
-  const s = String(v || "").replace(/[^0-9]/g, "");
-  if (s.length !== 8) return String(v || "");
+  const s = String(v || "");
+  if (!isValidYmd(s)) return s;          // 불량 날짜는 원문 그대로(점 등 숨기지 않음)
   return s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8);
+}
+/* 12D 날짜 필드를 가진 라벨인지 — 없으면(예: 단순 Code128) 날짜 검증을 건너뛴다 */
+function hasBarcodeDateField(label) {
+  const l = label || {};
+  const raw = String(l.raw || "");
+  if (l.date_raw || l.date) return true;
+  if (/12D/i.test(raw)) return true;
+  if (/MX2D/i.test(raw.trim())) return true;
+  return false;
+}
+/* 반환: { applicable, ok, raw, reason }
+   · applicable=false → 12D 필드 없는 라벨(검증 생략, ok=true)
+   · ok=false → 불량 (raw = 바코드에 찍힌 날짜 원문 그대로) */
+function validateBarcodeDate(label) {
+  const l = label || {};
+  if (!hasBarcodeDateField(l)) return { applicable: false, ok: true, raw: "", reason: "", code: "skip" };
+  const raw = String(l.date_raw != null && l.date_raw !== "" ? l.date_raw : (l.date || "")).trim();
+  if (!/^\d{8}$/.test(raw)) {
+    if (/\./.test(raw)) {
+      return { applicable: true, ok: false, raw: raw, code: "dot",
+               reason: "바코드 날짜 점(.) 포함 불량 (" + (raw || "없음") + ")" };
+    }
+    return { applicable: true, ok: false, raw: raw, code: "format",
+             reason: "바코드 날짜 형식 불량 (" + (raw || "없음") + " · 숫자 8자리 YYYYMMDD만 허용)" };
+  }
+  if (!isValidYmd(raw)) {
+    return { applicable: true, ok: false, raw: raw, code: "calendar",
+             reason: "바코드 날짜 형식 불량 (" + raw + " · 달력에 없는 날짜 · 숫자 8자리 YYYYMMDD만 허용)" };
+  }
+  return { applicable: true, ok: true, raw: raw, reason: "", code: "ok" };
 }
 function toast(msg, err) {
   const t = $("toast");
@@ -648,7 +707,7 @@ function parseMolexPdf417(raw) {
   const isMx = /^MX2D/i.test(bare);
   if (!isMx && !hasCtl && !ansi) return null;
   const num = v => String(v || "").replace(/,/g, "").replace(/^0+(?=\d)/, "");
-  let item_code = "", qty = "", lot = "", bin = "", date = "", po = "", country = "", date_code = "";
+  let item_code = "", qty = "", lot = "", bin = "", date = "", date_raw = "", po = "", country = "", date_code = "";
   if (isMx) {
     // 고정 위치(Appendix D) — 제어문자가 섞여도 되도록 제어문자를 뺀 bare 에서 잘라 읽는다
     const cut = (a, b) => bare.slice(a, b).trim();
@@ -658,7 +717,10 @@ function parseMolexPdf417(raw) {
     if (bare.slice(42, 45).toUpperCase() === "13Q") bin = cut(45, 49);
     else if (bare.slice(42, 45).toUpperCase() === "1T") lot = cut(45, 55);
     if (bare.slice(49, 50).toUpperCase() === "B") lot = cut(50, 60) || lot;
-    if (bare.slice(60, 63).toUpperCase() === "12D") date = cut(63, 71);
+    // 12D 제조일 — 점(.)·슬래시(/) 등이 섞여 길이가 달라져도 원문 그대로 읽는다
+    // (예: 12D2026.12.214L → date_raw "2026.12.21" · 12D202612214L → "20261221")
+    const dPos = bare.slice(60, 63).toUpperCase() === "12D" ? 60 : bare.search(/12D/i);
+    if (dPos >= 0) { date_raw = read12DRaw(bare.slice(dPos)); date = date_raw; }
     if (bare.slice(71, 73).toUpperCase() === "4L") country = cut(73, 93);
     // 위치가 어긋난 변형 라벨은 다음 식별자 앞에서 끊어 다시 읽는다
     if (!item_code) { const m = bare.match(/1P\s*([0-9A-Za-z\-]{4,16}?)(?=Q\d)/i); if (m) item_code = m[1]; }
@@ -667,7 +729,6 @@ function parseMolexPdf417(raw) {
     if (!bin) { const m = bare.match(/13Q\s*([0-9]{1,6})/i); if (m) bin = m[1]; }
     if (!lot) { const m = bare.match(/1T\s*([0-9A-Za-z\-]{3,12}?)(?=12D|B|4L)/i); if (m) lot = m[1]; }
     if (!lot) { const m = bare.match(/B\s*([0-9A-Za-z\-]{2,10}?)(?=12D|4L)/i); if (m) lot = m[1]; }
-    if (!date) { const m = bare.match(/12D\s*(\d{8})/i); if (m) date = m[1]; }
     if (!country) { const m = bare.match(/4L\s*(.{1,20}?)MLX/i); if (m) country = m[1].trim(); }
   }
   if (!item_code && hasCtl) {
@@ -678,7 +739,7 @@ function parseMolexPdf417(raw) {
       else if (!qty && (m = tk.match(/^\(?\s*Q\s*\)?\s*(?:QUANTITY|수량)?\s*[:：]?\s*([\d,]+)/i))) qty = num(m[1]);
       else if (!lot && (m = tk.match(/^\(?\s*1T\s*\)?\s*(?:LOT(?:\s*NO\.?)?)?\s*[:：]?\s*([0-9A-Za-z][0-9A-Za-z\-]{3,})/i))) lot = m[1];
       else if (!bin && (m = tk.match(/^\(?\s*13Q\s*\)?\s*[:：]?\s*([0-9]{1,6})/i))) bin = m[1];
-      else if (!date && (m = tk.match(/^\(?\s*12D\s*\)?\s*(?:DATE|제조년월일)?\s*[:：]?\s*(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{8})/i))) date = m[1];
+      else if (!date_raw && (m = tk.match(/^\(?\s*12D/i))) { const dr = read12DRaw(tk); if (dr) { date_raw = dr; date = dr; } }
       else if (!po && (m = tk.match(/^S\s*[:：]?\s*([0-9A-Za-z\-]{4,})$/))) po = m[1];
       else if (!country && (m = tk.match(/^4L\s*[:：]?\s*(.+)$/i))) country = m[1].trim();
       else if (!date_code && (m = tk.match(/^9D\s*[:：]?\s*(\d{4})/i))) date_code = m[1];
@@ -689,7 +750,7 @@ function parseMolexPdf417(raw) {
     }
   }
   if (!item_code && !lot && !qty) return null;
-  return { type: "molex", item_code: item_code, qty: qty, date: date, lot: lot, bin: bin,
+  return { type: "molex", item_code: item_code, qty: qty, date: date, date_raw: date_raw, lot: lot, bin: bin,
            po: po, country: country, date_code: date_code, source: "pdf417" };
 }
 
@@ -704,14 +765,14 @@ function parseScan(raw) {
                 || one(/(?:^|\s)1P\s*[:：]?\s*([0-9A-Za-z][0-9A-Za-z\-]{2,})/i);
   const qty = one(/\(\s*Q\s*\)\s*(?:QUANTITY|수량)?\s*[:：]?\s*([\d,]+)/i)
            || one(/(?:^|\s)Q\s*[:：]?\s*([\d,]+)(?:\s|$)/);
-  const made = one(/\(\s*12D\s*\)\s*(?:DATE|제조년월일)?\s*[:：]?\s*(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{8})/i)
-            || one(/(?:^|\s)12D\s*[:：]?\s*(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{8})/i);
+  const made = one(/\(\s*12D\s*\)\s*(?:\(?\s*DATE\s*\)?|제조년월일)?\s*[:：]?\s*([0-9.\-\/]{1,20}?)(?=(?:4L|13Q|12D|1P|1T|9D|MLX)|[^0-9.\-\/]|$)/i)
+            || one(/(?:^|\s)12D\s*\)?\s*(?:\(?\s*DATE\s*\)?|제조년월일)?\s*[:：]?\s*([0-9.\-\/]{1,20}?)(?=(?:4L|13Q|12D|1P|1T|9D|MLX)|[^0-9.\-\/]|$)/i);
   const lot = one(/\(\s*1T\s*\)\s*(?:LOT(?:\s*NO\.?)?)?\s*[:：]?\s*([0-9A-Za-z][0-9A-Za-z\-]{3,})/i)
            || one(/(?:^|\s)1T\s*[:：]?\s*([0-9A-Za-z][0-9A-Za-z\-]{3,})/i);
   const bin = one(/\(\s*B\s*\)\s*(?:REEL|BOX|제품)?\s*(?:REEL|BOX|NO\.?|번호)?\s*[:：]?\s*([0-9]{1,6})/i)
            || one(/(?:^|\s)B\s*[:：]?\s*([0-9]{1,6})(?:\s|$)/);
   if (itemCode || lot || (qty && /1P|1T|Q|12D|REEL|BOX|molex/i.test(s))) {
-    return { type: "molex", item_code: itemCode, qty: qty ? qty.replace(/,/g, "") : "", date: made, lot: lot, bin: bin };
+    return { type: "molex", item_code: itemCode, qty: qty ? qty.replace(/,/g, "") : "", date: made, date_raw: made, lot: lot, bin: bin };
   }
   return { type: "text", text: s };
 }
@@ -750,10 +811,11 @@ function toRecord(raw) {
   const s = String(raw == null ? "" : raw).trim();
   const p = parseScan(s);
   if (p && p.type === "molex") {
+    const dRaw = p.date_raw != null && p.date_raw !== "" ? String(p.date_raw) : String(p.date || "");
     return { type: "molex", raw: s, item_code: p.item_code || "", lot: p.lot || "", qty: p.qty || "",
-             bin: p.bin || "", date: p.date || "", po: p.po || "", country: p.country || "" };
+             bin: p.bin || "", date: dRaw, date_raw: dRaw, po: p.po || "", country: p.country || "" };
   }
-  return { type: "text", raw: s, item_code: s, lot: "", qty: "", bin: "", date: "", po: "", country: "" };
+  return { type: "text", raw: s, item_code: s, lot: "", qty: "", bin: "", date: "", date_raw: "", po: "", country: "" };
 }
 function itemEqual(a, b) {
   const na = normItem(a.item_code), nb = normItem(b.item_code);
@@ -1461,9 +1523,16 @@ function renderCounters() {
 function renderBase() {
   const box = $("baseInfo");
   const b = state.base;
+  const warn = $("baseDateWarn");
   if (!b) {
     box.innerHTML = '<div class="empty">아직 기준 라벨이 없습니다<br>① 기준 라벨을 먼저 찍어 주세요</div>';
+    if (warn) { warn.classList.add("hidden"); warn.innerHTML = ""; }
+    const cb0 = $("cardBase"); if (cb0) cb0.classList.remove("datebad");
   } else {
+    // 📅 v5 — ① 기준 라벨 바코드 날짜 형식 검증: 불량이면 카드에 바로 빨간 경보
+    const dv = validateBarcodeDate(b);
+    const dateBad = dv.applicable && !dv.ok;
+    const rawDate = String(b.date_raw != null && b.date_raw !== "" ? b.date_raw : (b.date || ""));
     const itemLbl = b.type === "molex" ? "품번" : "코드";
     box.innerHTML =
       '<div class="bi-item"><span class="k">' + itemLbl + '</span><span class="v">' + esc(b.item_code || "—") + '</span></div>' +
@@ -1472,7 +1541,16 @@ function renderBase() {
         '<div class="bi-cell"><div class="k">수량</div><div class="v">' + (b.qty ? esc(fmtNum(b.qty)) : "—") + '</div></div>' +
         '<div class="bi-cell"><div class="k">BOX(릴)</div><div class="v">' + esc(b.bin || "—") + '</div></div>' +
       '</div>' +
-      (b.date ? '<div class="bi-meta">제조일 ' + esc(fmtDate(b.date)) + (b.country ? " · " + esc(b.country) : "") + '</div>' : "");
+      (rawDate ? '<div class="bi-meta' + (dateBad ? " bad" : "") + '">제조일 ' + esc(fmtDate(rawDate)) + (dateBad ? " · ⚠ 형식 불량" : "") + (b.country ? " · " + esc(b.country) : "") + '</div>' : "");
+    if (warn) {
+      if (dateBad) {
+        warn.innerHTML = '<span class="ico">⚠</span><span>① 기준 라벨 ' + esc(dv.reason) + ' — 이 라벨은 ② 비교 시 NG 처리됩니다</span>';
+        warn.classList.remove("hidden");
+      } else {
+        warn.classList.add("hidden"); warn.innerHTML = "";
+      }
+    }
+    $("cardBase").classList.toggle("datebad", dateBad);
   }
   renderStageVisual();
 }
@@ -1514,8 +1592,14 @@ function handleRaw(kind, raw, source, photoFile) {
     if (!photoFile) basePhotoBlob = null;
     saveState();
     renderBase();
-    setStatus("① 기준 라벨 고정 완료 — 이제 ② 비교 라벨을 찍으세요", "ok");
-    toast("① 기준 라벨 고정 · 품번 " + (rec.item_code || "—") + " · LOT " + (rec.lot || "—") + (autoP ? " · 🏭 " + autoP : ""));
+    const dv = validateBarcodeDate(rec);
+    if (dv.applicable && !dv.ok) {
+      setStatus("⚠ ① 기준 라벨 " + dv.reason + " — ② 비교 시 NG 처리됩니다", "err");
+      toast("⚠ 기준 라벨 바코드 날짜 불량: " + (dv.raw || "없음"), true);
+    } else {
+      setStatus("① 기준 라벨 고정 완료 — 이제 ② 비교 라벨을 찍으세요", "ok");
+      toast("① 기준 라벨 고정 · 품번 " + (rec.item_code || "—") + " · LOT " + (rec.lot || "—") + (autoP ? " · 🏭 " + autoP : ""));
+    }
     if (source === "reader") focusReader("cmp");
   } else {
     if (!state.base) { needBase(); return; }
@@ -1579,6 +1663,27 @@ function judgeAndShow(cmp, source, photoFile) {
   ];
   if (rr) rows.push({ key: "reel", label: rr.auto ? "릴 자동" : "릴 범위", judged: true, equal: reelEqual, neutral: false,
     dispA: reelRangeLabel(rr), dispB: padReel4(reelNumber(cmp.bin)), reason: reelReason, auto: !!rr.auto });
+  // 📅 v5 — 바코드 12D 제조일 형식 검증 (① 기준 · ② 비교 모두)
+  const dvBase = validateBarcodeDate(base);
+  const dvCmp = validateBarcodeDate(cmp);
+  const dateBadBase = dvBase.applicable && !dvBase.ok;
+  const dateBadCmp = dvCmp.applicable && !dvCmp.ok;
+  const dateApplicable = dvBase.applicable || dvCmp.applicable;
+  const dateReasons = [];
+  if (dateBadCmp) dateReasons.push(dvCmp.reason);
+  if (dateBadBase) dateReasons.push("기준 라벨 · " + dvBase.reason);
+  if (dateApplicable) {
+    if (dateBadCmp || dateBadBase) {
+      rows.push({ key: "date", label: (dateBadBase && !dateBadCmp) ? "날짜(①)" : "날짜 형식",
+        judged: true, equal: false, neutral: false, badText: "불량", dateBad: true,
+        dispA: "숫자 8자리", dispB: dateBadCmp ? (dvCmp.raw || "—") : (dvBase.raw || "—"),
+        reason: dateReasons.join(", ") });
+    } else {
+      const shown = dvCmp.applicable ? dvCmp.raw : dvBase.raw;
+      rows.push({ key: "date", label: "날짜 형식", judged: true, equal: true, neutral: false,
+        dispA: "숫자 8자리", dispB: fmtDate(shown) || "—" });
+    }
+  }
   const badRows = rows.filter(r => r.judged && !r.equal);
   const ok = badRows.length === 0;
   const note = ok ? "일치" : badRows.map(r => r.reason || (r.label + " 다름")).join(", ");
@@ -1597,6 +1702,9 @@ function judgeAndShow(cmp, source, photoFile) {
     baseLot: base.lot || "", cmpLot: cmp.lot || "",
     baseQty: base.qty || "", cmpQty: cmp.qty || "",
     baseBin: base.bin || "", cmpBin: cmp.bin || "",
+    baseDate: String(base.date_raw != null && base.date_raw !== "" ? base.date_raw : (base.date || "")),
+    cmpDate: String(cmp.date_raw != null && cmp.date_raw !== "" ? cmp.date_raw : (cmp.date || "")),
+    dateBad: !!(dateBadBase || dateBadCmp), dateReason: dateReasons.join(", "),
     reelRange: rr ? reelRangeLabel(rr) : "", reelAuto: !!(rr && rr.auto), reelPass: rr ? reelEqual : null,
     note: note,
     hasPhotos: 0
@@ -1629,7 +1737,8 @@ function judgeAndShow(cmp, source, photoFile) {
 function badgeHtml(r) {
   if (!r.judged) return '<span class="badge b-ref">참고</span>';
   if (r.neutral) return '<span class="badge b-ref">없음</span>';
-  return r.equal ? '<span class="badge b-ok">일치</span>' : '<span class="badge b-bad">다름</span>';
+  if (!r.equal) return '<span class="badge b-bad">' + esc(r.badText || "다름") + '</span>';
+  return '<span class="badge b-ok">일치</span>';
 }
 function showResult(ok, rows, badRows, note, time, rr, cmpBin) {
   resultOpen = true;
@@ -1648,7 +1757,7 @@ function showResult(ok, rows, badRows, note, time, rr, cmpBin) {
 
   const chips = ok
     ? rows.filter(r => r.judged && !r.neutral).map(r => '<span class="chip good">' + esc(r.label) + ' 일치</span>').join("")
-    : badRows.map(r => '<span class="chip bad">' + esc(r.key === "reel" ? "릴 범위 벗어남" : r.label + " 다름") + '</span>').join("");
+    : badRows.map(r => '<span class="chip bad">' + esc(r.key === "reel" ? "릴 범위 벗어남" : (r.key === "date" ? (r.reason || "날짜 형식 불량") : r.label + " 다름")) + '</span>').join("");
   $("resChips").innerHTML = chips;
 
   let html = '<div class="tr head"><div class="k">항목</div><div>기준</div><div>비교</div><div>결과</div></div>';
@@ -1663,9 +1772,11 @@ function showResult(ok, rows, badRows, note, time, rr, cmpBin) {
   $("resTable").innerHTML = html;
 
   const w = String(state.worker || "").trim(), p = String(state.press || "").trim();
+  const dateMeta = badRows.filter(r => r.key === "date").map(r => r.reason).join(", ");
   $("resMeta").textContent = "시각 " + time.slice(11) + " · 작업자 " + (w || "—") + " · 호기 " + (p || "—") +
     (p && pressAutoNow ? "(LOT 자동)" : "") +
     (reelSum ? " · " + reelSum : "") +
+    (dateMeta ? " · ⚠ " + dateMeta : "") +
     " · OK " + state.counts.ok + "건 · NG " + state.counts.ng + "건";
 
   const showNextClose = ok || !resultLocked;
@@ -1881,7 +1992,7 @@ function onReaderKey(ev, kind) {
 
 /* ---------------- 이력 · CSV ---------------- */
 function buildCsv() {
-  const head = ["시각", "작업자", "호기", "판정", "기준품번", "비교품번", "기준LOT", "비교LOT", "기준수량", "비교수량", "릴범위", "릴번호", "릴표시", "비고"];
+  const head = ["시각", "작업자", "호기", "판정", "기준품번", "비교품번", "기준LOT", "비교LOT", "기준수량", "비교수량", "릴범위", "릴번호", "릴표시", "기준날짜", "비교날짜", "비고"];
   const cell = (v) => {
     const s = String(v == null ? "" : v);
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -1891,7 +2002,7 @@ function buildCsv() {
     lines.push([h.time, h.worker, h.press, h.result, h.baseItem, h.cmpItem, h.baseLot, h.cmpLot,
                 h.baseQty, h.cmpQty, h.reelRange || "",
                 h.reelRange ? (h.cmpBin ? padReel4(reelNumber(h.cmpBin)) : "") : "",
-                h.reelRange ? reelSummary(h) : "", h.note].map(cell).join(","));
+                h.reelRange ? reelSummary(h) : "", h.baseDate || "", h.cmpDate || "", h.note].map(cell).join(","));
   }
   return "\uFEFF" + lines.join("\r\n") + "\r\n";
 }
@@ -1926,6 +2037,7 @@ function renderHistory() {
       '<div class="sub">기준 LOT ' + esc(r.baseLot || "—") + ' · 수량 ' + (r.baseQty ? esc(fmtNum(r.baseQty)) : "—") + '</div>' +
       '<div class="sub">비교 품번 ' + esc(r.cmpItem || "—") + ' · 비교 LOT ' + esc(r.cmpLot || "—") + ' · 수량 ' + (r.cmpQty ? esc(fmtNum(r.cmpQty)) : "—") + '</div>' +
       (r.reelRange ? '<div class="sub">' + esc(reelSummary(r)) + ' · ' + (r.reelPass === false ? "범위 벗어남" : "범위 안") + '</div>' : '') +
+      (r.dateBad ? '<div class="sub">날짜 형식 불량 · 기준 ' + esc(r.baseDate || "—") + ' · 비교 ' + esc(r.cmpDate || "—") + '</div>' : '') +
       '<div class="sub">' + (r.worker ? "작업자 " + esc(r.worker) + " · " : "") + (r.press ? "호기 " + esc(r.press) + " · " : "") +
       '<span class="note">' + esc(r.note || (ok ? "일치" : "")) + '</span></div>' +
       '</div>';
@@ -2236,6 +2348,8 @@ window.LC = { state: () => state, buildCsv: buildCsv, parseScan: parseScan, toRe
               reelRangeInfo: reelRangeInfo, reelNumber: reelNumber, comboShareText: comboShareText, shareCombo: shareCombo,
               autoReelRangeInfo: autoReelRangeInfo, effectiveReelRange: effectiveReelRange,
               reelSummary: reelSummary, padReel4: padReel4,
+              validateBarcodeDate: validateBarcodeDate, fmtDate: fmtDate, read12DRaw: read12DRaw,
+              parseMolexPdf417: parseMolexPdf417,
               resultCombo: () => resultCombo, histCombo: () => histCombo };
 </script>
 </body>
