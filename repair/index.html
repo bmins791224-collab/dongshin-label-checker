@@ -67,6 +67,16 @@ input,textarea{font-family:inherit;}
 .field input::placeholder,.field textarea::placeholder{color:#5d7396;font-weight:600;font-size:14px;}
 .field input[type=date]{color-scheme:dark;}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+/* v9: 완료일 입력 + 오늘 원탭 버튼 + 지우기(×) */
+.endrow{display:flex;gap:7px;align-items:stretch;}
+.field .endrow input[type=date]{flex:1;width:auto;min-width:0;}
+.endtoday{flex:none;padding:0 14px;border-radius:12px;background:linear-gradient(135deg,#1d4ed8,#0284c7);border:1.5px solid #38bdf8;color:#fff;font-size:14px;font-weight:900;white-space:nowrap;letter-spacing:-.2px;box-shadow:0 3px 0 rgba(0,0,0,.25);}
+.endtoday:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25);}
+.endclear{flex:none;width:44px;border-radius:12px;background:#0d1729;border:1.5px solid #334a6e;color:#93a4c3;font-size:19px;font-weight:900;line-height:1;}
+.endclear:active{background:#3b0a0a;color:#fca5a5;}
+.ehint{font-size:11.5px;font-weight:700;color:#9fb6d9;line-height:1.4;}
+.ehint b{color:#ffedd5;font-weight:900;}
+.ehint.ok b{color:#4ade80;}
 
 /* ---------- 칩 ---------- */
 .chips{display:flex;flex-wrap:wrap;gap:6px;}
@@ -252,7 +262,7 @@ input,textarea{font-family:inherit;}
     <div class="brand">
       <span class="logo">🛠️</span>
       <span>수리보고서</span>
-      <span class="ver">v8</span>
+      <span class="ver">v9</span>
     </div>
     <div class="topbtns">
       <button type="button" id="installBtn" class="tbtn hidden">📲 설치</button>
@@ -280,6 +290,15 @@ input,textarea{font-family:inherit;}
         <span>작성일</span>
         <input type="date" id="fDate">
       </label>
+      <div class="field">
+        <span>완료일 <small>수리 기간 표시 · 선택</small></span>
+        <div class="endrow">
+          <input type="date" id="fEndDate">
+          <button type="button" class="endtoday" id="btnEndToday">오늘</button>
+          <button type="button" class="endclear" id="btnEndClear" aria-label="완료일 지우기">×</button>
+        </div>
+        <div class="ehint" id="endHint">완료일을 비워 두면 작성일만 표시해요</div>
+      </div>
       <div class="field">
         <span>작성자 <small>이름을 누르면 바로 입력 · 직접 입력도 가능</small></span>
         <div class="chips authorchips" id="authorChips">
@@ -517,6 +536,61 @@ function removeSavedVendor(name){
 }
 function pad2(n){ return String(n).padStart(2,"0"); }
 function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()); }
+/* v9: 수리 기간(작성일 ~ 완료일) 표시
+   - 완료일이 비었거나 작성일과 같거나 이전이면 작성일만
+   - 완료일이 작성일보다 뒤면 양끝 포함 일수: "2026-12-22 ~ 2026-12-25 (4일간)" */
+function ymdDayNum(s){
+  var m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  var y = parseInt(m[1], 10), mo = parseInt(m[2], 10), d = parseInt(m[3], 10);
+  var t = Date.UTC(y, mo - 1, d);
+  var dt = new Date(t);
+  if (!isFinite(t) || dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return Math.round(t / 86400000);
+}
+function repairRangeInfo(rec){
+  var start = String((rec && rec.date) || "").trim();
+  var end = String((rec && rec.endDate) || "").trim();
+  var sd = ymdDayNum(start), ed = ymdDayNum(end);
+  if (sd != null && ed != null && ed > sd){
+    var days = ed - sd + 1;
+    return { text: start + " ~ " + end + " (" + days + "\uc77c\uac04)", label: "수리 기간", multi: true, days: days };
+  }
+  if (!start && end) return { text: end, label: "작성일", multi: false, days: 1 };
+  return { text: start, label: "작성일", multi: false, days: 1, bad: !!(sd != null && ed != null && ed < sd) };
+}
+function formatRepairDateRange(startDate, endDate){
+  return repairRangeInfo({ date: startDate, endDate: endDate }).text;
+}
+/* v9: 완료일 아래 힌트 — 기간 미리보기 + 미완료 이어쓰기 안내 */
+function syncEndHint(){
+  var h = $("#endHint");
+  if (!h) return;
+  h.classList.remove("ok");
+  var info = repairRangeInfo(state);
+  var sd = ymdDayNum(state.date), ed = ymdDayNum(state.endDate);
+  if (sd != null && ed != null && ed < sd){
+    h.innerHTML = "⚠️ 완료일이 작성일보다 빨라요 · 날짜를 확인해 주세요";
+    return;
+  }
+  if (!state.endDate){
+    if (endAutoOffer && state.testResult === "정상 가동" && !endDateUserCleared){
+      h.classList.add("ok");
+      h.innerHTML = "✅ 정상 가동 — <b>오늘</b>을 누르면 완료일을 오늘로 채워요";
+    } else if (!endDateUserCleared && state.date && state.date < todayStr()){
+      h.innerHTML = "수리 완료했다면 <b>오늘</b>을 눌러 완료일을 남길 수 있어요 · 비우면 작성일만 표시";
+    } else {
+      h.innerHTML = "완료일을 비워 두면 작성일만 표시해요";
+    }
+    return;
+  }
+  if (info.multi){
+    h.classList.add("ok");
+    h.innerHTML = "수리 기간 <b>" + escHtml(info.text) + "</b>";
+  } else {
+    h.innerHTML = "당일 수리 · <b>" + escHtml(state.date || "") + "</b> 작성일만 표시해요";
+  }
+}
 function uid(pre){ return pre + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 function escHtml(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function fmtDateTime(iso, withSec){
@@ -610,7 +684,7 @@ function idbDel(store, key){
 function blankState(){
   return {
     id: null, createdAt: null,
-    date: todayStr(), author: lsGet(LS_AUTHOR) || "",
+    date: todayStr(), endDate: "", author: lsGet(LS_AUTHOR) || "",
     equip: "", equipType: "프레스", cause: "", action: "", parts: "",
     repairType: "direct", vendor: "", schedDate: "", schedMemo: "", quote: "",
     testResult: "", testMemo: "", memo: "",
@@ -619,12 +693,15 @@ function blankState(){
 }
 function repairTypeOf(rec){ return (rec && rec.repairType === "vendor") ? "vendor" : "direct"; }
 var state = blankState();
+/* v9: 사용자가 완료일을 직접 지웠으면 자동으로 다시 채우지 않는다 / 미완료 이어쓰기 안내 */
+var endDateUserCleared = false;
+var endAutoOffer = false;
 var activeTab = "write";
 var historyCache = [];
 var historyFilter = "all"; /* all | pending | done */
 
 function hasContent(){
-  return !!(state.equip || state.cause || state.action || state.parts || state.testResult || state.testMemo || state.memo || state.repairType === "vendor" || state.vendor || state.schedDate || state.schedMemo || state.quote || state.before.length || state.after.length);
+  return !!(state.equip || state.cause || state.action || state.parts || state.testResult || state.testMemo || state.memo || state.endDate || state.repairType === "vendor" || state.vendor || state.schedDate || state.schedMemo || state.quote || state.before.length || state.after.length);
 }
 function stateToRecord(){
   var now = new Date().toISOString();
@@ -633,6 +710,7 @@ function stateToRecord(){
     createdAt: state.createdAt || now,
     updatedAt: now,
     date: state.date || todayStr(),
+    endDate: (state.endDate || "").trim(),
     author: (state.author || "").trim(),
     equip: (state.equip || "").trim(),
     repairType: state.repairType === "vendor" ? "vendor" : "direct",
@@ -814,6 +892,8 @@ function normalizeQuote(){
 
 function fillForm(){
   $("#fDate").value = state.date || todayStr();
+  $("#fEndDate").value = state.endDate || "";
+  syncEndHint();
   $("#fAuthor").value = state.author || "";
   syncAuthorChips();
   $("#fEquip").value = state.equip || "";
@@ -1009,7 +1089,8 @@ function historyCardHtml(r){
   if (b[0]) thumbs.push('<div class="hph b"><img src="' + b[0].data + '" alt=""><span class="tag">전</span></div>');
   if (a[0]) thumbs.push('<div class="hph a"><img src="' + a[0].data + '" alt=""><span class="tag">후</span></div>');
   if (b.length + a.length > 2) thumbs.push('<div class="hph more">+' + (b.length + a.length - 2) + '</div>');
-  var sub = escHtml(r.date || "") + ' · ' + escHtml(r.author || "작성자 없음") + ' · 수리 전 ' + b.length + '장 / 후 ' + a.length + '장';
+  var rinfo = repairRangeInfo(r);
+  var sub = escHtml(rinfo.text || "") + ' · ' + escHtml(r.author || "작성자 없음") + ' · 수리 전 ' + b.length + '장 / 후 ' + a.length + '장';
   var vsum = "";
   if (rt === "vendor"){
     vsum = [ (r.vendor || "").trim(), [ (r.schedDate || "").trim(), (r.schedMemo || "").trim() ].filter(Boolean).join(" "), (r.quote || "").trim() ]
@@ -1103,6 +1184,7 @@ function loadRecordIntoForm(rec, opts){
   state = {
     id: rec.id, createdAt: rec.createdAt || null,
     date: rec.date || todayStr(),
+    endDate: rec.endDate || "",
     author: rec.author || lsGet(LS_AUTHOR) || "",
     equip: rec.equip || "", cause: rec.cause || "", action: rec.action || "", parts: rec.parts || "",
     repairType: repairTypeOf(rec), vendor: rec.vendor || "",
@@ -1111,6 +1193,9 @@ function loadRecordIntoForm(rec, opts){
     before: (rec.before || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; }),
     after: (rec.after || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; })
   };
+  /* v9: 미완료 건을 이어쓰거나 수정하면 「정상 가동」 선택 시 완료일을 오늘로 채울 수 있게 안내 */
+  endDateUserCleared = false;
+  endAutoOffer = isPending(rec);
   clearDraft();
   fillForm();
   switchTab("write");
@@ -1141,6 +1226,8 @@ function switchTab(tab){
 
 function startNewReport(){
   state = blankState();
+  endDateUserCleared = false;
+  endAutoOffer = false;
   clearDraft();
   fillForm();
   switchTab("write");
@@ -1154,6 +1241,12 @@ function saveCurrent(){
     var fe = $("#fEquip");
     fe.scrollIntoView({ block: "center", behavior: "smooth" });
     setTimeout(function(){ fe.focus(); }, 250);
+    return Promise.resolve(null);
+  }
+  if (state.endDate && state.date && ymdDayNum(state.endDate) != null && ymdDayNum(state.date) != null && ymdDayNum(state.endDate) < ymdDayNum(state.date)){
+    toast("완료일이 작성일보다 빨라요 · 날짜를 다시 확인해 주세요", 2800);
+    var feb = $("#fEndDate");
+    if (feb && feb.scrollIntoView) feb.scrollIntoView({ block: "center", behavior: "smooth" });
     return Promise.resolve(null);
   }
   var rec = stateToRecord();
@@ -1277,11 +1370,21 @@ var ROW_FS = 27, ROW_LH = 38, ROW_PADY = 15, ROW_MIN = 64, LW = 176;
 
 var MAX_CANVAS_H = 10000; /* iOS Safari 캔버스 높이 안전 상한(px) — 넘으면 배율을 자동 축소 */
 
+/* v9: ㈜동신 기업 보고서 디자인 — 네이비 헤더 배너 · 메타 카드 · 컬러 포인트 내용 카드 · 사진 카드 */
+var DC = {
+  navy1: "#0F2B4C", navy2: "#1A3E68", accent1: "#0EA5E9", accent2: "#2563EB",
+  ink: "#0F172A", body: "#1E293B", sub: "#475569", muted: "#64748B",
+  cardBorder: "#CBD5E1", soft: "#F1F5F9", softBorder: "#E2E8F0", white: "#FFFFFF",
+  red: "#DC2626", redDark: "#B91C1C", blue: "#0284C7", blueDark: "#1D4ED8",
+  green: "#16A34A", orange: "#F97316", orangeDark: "#9A3412", orangeTint: "#FFF7ED", orangeBorder: "#FDBA74"
+};
+
 function renderDocPages(rec, mode){
   var W = 1240, A4H = 1754, M = 56, CW = W - 2 * M;
   var FOOT_H = 104;              // 하단 꼬리말 영역 (선 H-78 · 글자 H-46)
   var pages = [];                // v7: 사진이 많아도 항상 딱 1장(긴 세로형)
   var cv = null, ctx = null, y = 0, H = A4H, S = 1.25;
+  var GAP = 18;                  // 카드 사이 간격
 
   /* 측정 전용 ctx — 글자 폭은 실제 글꼴로 재고, 그리기는 하지 않는다 */
   function makeDryCtx(){
@@ -1292,245 +1395,313 @@ function renderDocPages(rec, mode){
   /* v7: 페이지 분할 없음 — 내용이 A4보다 길면 캔버스 세로 높이를 늘린다 */
   function ensure(h){}
 
-  /* ---- 표 한 줄 그리기 ---- */
-  function drawRow(cells, h){
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(M, y, CW, h);
-    cells.forEach(function(c){
-      if (c.label != null){
-        ctx.fillStyle = COL.labelBg;
-        ctx.fillRect(c.x, y, c.w, h);
-      }
-    });
-    cells.forEach(function(c){
-      if (c.label != null){
-        var lfs = 25;
-        setFont(ctx, lfs, 800);
-        while (lfs > 14 && ctx.measureText(c.label).width > c.w - 14){ lfs--; setFont(ctx, lfs, 800); }
-        ctx.fillStyle = "#1c3a5e";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ft(ctx, c.label, c.x + c.w / 2, y + h / 2 + 1);
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-      }
-      if (c.lines){
-        setFont(ctx, ROW_FS, c.weight || 500);
-        ctx.fillStyle = c.color || COL.text;
-        for (var i = 0; i < c.lines.length; i++){
-          ft(ctx, c.lines[i], c.x + 20, y + ROW_PADY + ROW_FS + 2 + i * ROW_LH);
-        }
-      } else if (c.custom){
-        c.custom(c.x, c.w, y, h);
-      }
-    });
-    ctx.strokeStyle = COL.line;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(M + 1, y + 1, CW - 2, h - 2);
-    for (var k = 1; k < cells.length; k++){
-      ctx.beginPath();
-      ctx.moveTo(cells[k].x, y);
-      ctx.lineTo(cells[k].x, y + h);
-      ctx.stroke();
-    }
-  }
+  /* ---------- 1. 상단 네이비 헤더 배너 ---------- */
+  function headerBanner(){
+    var h = 158, x = M, top = y, w = CW, r = 20;
+    ctx.save();
+    rr(ctx, x, top, w, h, r); ctx.clip();
+    var g = ctx.createLinearGradient(x, top, x + w, top + h);
+    g.addColorStop(0, DC.navy1); g.addColorStop(1, DC.navy2);
+    ctx.fillStyle = g; ctx.fillRect(x, top, w, h);
+    var ag = ctx.createLinearGradient(x, 0, x + w, 0);
+    ag.addColorStop(0, DC.accent1); ag.addColorStop(1, DC.accent2);
+    ctx.fillStyle = ag; ctx.fillRect(x, top + h - 7, w, 7);
+    ctx.restore();
 
-  function kvRow(label, value, weight, color){
-    var txt = (value != null && String(value).trim() !== "") ? String(value) : "－";
-    var empty = txt === "－";
-    var lines = wrapText(ctx, txt, CW - LW - 40, ROW_FS, weight || 500);
-    var h = Math.max(ROW_MIN, lines.length * ROW_LH + ROW_PADY * 2);
-    ensure(h);
-    drawRow([
-      { x: M, w: LW, label: label },
-      { x: M + LW, w: CW - LW, lines: lines, weight: weight || 500, color: empty ? "#9ca3af" : (color || COL.text) }
-    ], h);
-    y += h;
-  }
-
-  /* ---- 설비명 + 수리 구분 배지 (사내 수리=파랑 / 업체 의뢰=주황) ---- */
-  function equipRow(){
-    var isVendor = repairTypeOf(rec) === "vendor";
-    var equipTxt = (rec.equip && String(rec.equip).trim()) ? String(rec.equip) : "－";
-    var emptyEquip = equipTxt === "－";
-    var bt = isVendor
-      ? { bg: "#ffedd5", bd: "#ea580c", fg: "#9a3412", txt: "🏢 업체 의뢰" }
-      : { bg: "#dbeafe", bd: "#2563eb", fg: "#1e40af", txt: "🔧 사내 수리" };
-    setFont(ctx, 25, 800);
-    var badgeW = ctx.measureText(bt.txt).width + 40;
-    var badgeH = 48;
-    var valueW = CW - LW;
-    var lines = wrapText(ctx, equipTxt, valueW - 20 - badgeW - 24 - 18, ROW_FS, 800);
-    var h = Math.max(ROW_MIN, lines.length * ROW_LH + ROW_PADY * 2, badgeH + 14);
-    ensure(h);
-    drawRow([
-      { x: M, w: LW, label: "설비명" },
-      { x: M + LW, w: valueW, custom: function(cx, cw, cy, ch){
-          setFont(ctx, ROW_FS, 800);
-          ctx.fillStyle = emptyEquip ? "#9ca3af" : COL.text;
-          for (var i = 0; i < lines.length; i++){
-            ft(ctx, lines[i], cx + 20, cy + ROW_PADY + ROW_FS + 2 + i * ROW_LH);
-          }
-          var bx = cx + cw - 20 - badgeW;
-          var by = cy + (ch - badgeH) / 2;
-          rr(ctx, bx, by, badgeW, badgeH, 11);
-          ctx.fillStyle = bt.bg; ctx.fill();
-          ctx.strokeStyle = bt.bd; ctx.lineWidth = 2; ctx.stroke();
-          setFont(ctx, 25, 800);
-          ctx.fillStyle = bt.fg;
-          ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ft(ctx, bt.txt, bx + badgeW / 2, by + badgeH / 2 + 1);
-          ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-        }
-      }
-    ], h);
-    y += h;
-  }
-
-  function kv2Row(l1, v1, l2, v2){
-    var e1 = !(v1 && String(v1).trim()), e2 = !(v2 && String(v2).trim());
-    var a = wrapText(ctx, e1 ? "－" : String(v1), 388 - 40, ROW_FS, 500);
-    var b = wrapText(ctx, e2 ? "－" : String(v2), 388 - 40, ROW_FS, 500);
-    var h = Math.max(ROW_MIN, a.length * ROW_LH + ROW_PADY * 2, b.length * ROW_LH + ROW_PADY * 2);
-    ensure(h);
-    drawRow([
-      { x: M, w: LW, label: l1 },
-      { x: M + LW, w: 388, lines: a, color: e1 ? "#9ca3af" : COL.text },
-      { x: M + LW + 388, w: LW, label: l2 },
-      { x: M + LW + 388 + LW, w: 388, lines: b, color: e2 ? "#9ca3af" : COL.text }
-    ], h);
-    y += h;
-  }
-
-  function testResultRow(){
-    var label = rec.testResult || "";
-    var memo = (rec.testMemo || "").trim();
-    var valueW = CW - LW;
-    var st = RES_STYLE[label] || { bg: "#e5e7eb", bd: "#6b7280", fg: "#1f2937", icon: "✓" };
-    var chipText = label ? (st.icon + " " + label) : "";
-    var chipW = 0, chipH = label ? 46 : 0;
-    if (label){
-      setFont(ctx, 25, 800);
-      chipW = ctx.measureText(chipText).width + 38;
-    }
-    var mLines = [];
-    if (memo){
-      setFont(ctx, ROW_FS, 500);
-      mLines = wrapLines(ctx, memo, valueW - 40);
-    }
-    if (!label && !memo){
-      ensure(ROW_MIN);
-      drawRow([
-        { x: M, w: LW, label: "시운전 결과" },
-        { x: M + LW, w: valueW, lines: ["－"], color: "#9ca3af" }
-      ], ROW_MIN);
-      y += ROW_MIN;
-      return;
-    }
-    var h = ROW_PADY;
-    if (label) h += chipH;
-    if (memo){ if (label) h += 8; h += mLines.length * ROW_LH; }
-    h += ROW_PADY;
-    h = Math.max(h, ROW_MIN);
-    ensure(h);
-    drawRow([
-      { x: M, w: LW, label: "시운전 결과" },
-      { x: M + LW, w: valueW, custom: function(cx, cw, cy, ch){
-          var cyy = cy + ROW_PADY;
-          if (label){
-            setFont(ctx, 25, 800);
-            rr(ctx, cx + 20, cyy, chipW, chipH, 10);
-            ctx.fillStyle = st.bg; ctx.fill();
-            ctx.strokeStyle = st.bd; ctx.lineWidth = 1.5; ctx.stroke();
-            ctx.fillStyle = st.fg;
-            ctx.textAlign = "left"; ctx.textBaseline = "middle";
-            ft(ctx, chipText, cx + 20 + 19, cyy + chipH / 2 + 1);
-            ctx.textBaseline = "alphabetic";
-            cyy += chipH + 8;
-          }
-          if (memo){
-            setFont(ctx, ROW_FS, 500);
-            ctx.fillStyle = COL.text;
-            for (var i = 0; i < mLines.length; i++){
-              ft(ctx, mLines[i], cx + 20, cyy + ROW_FS + 2 + i * ROW_LH);
-            }
-          }
-        }
-      }
-    ], h);
-    y += h;
-  }
-
-  /* ---- 사진 구역 ---- */
-  function photoCols(n){ return n <= 1 ? 1 : 2; }
-
-  function drawPhotoHeader(top, lt, rt, cont){
-    var colW = CW / 2, headerH = 60;
-    ctx.fillStyle = COL.red;
-    ctx.fillRect(M, top, colW, headerH);
-    ctx.fillStyle = COL.blue;
-    ctx.fillRect(M + colW + 2, top, colW - 2, headerH);
-    setFont(ctx, 30, 800);
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ft(ctx, lt + (cont ? " (계속)" : ""), M + colW / 2, top + headerH / 2 + 1);
-    ft(ctx, rt + (cont ? " (계속)" : ""), M + colW + 2 + (colW - 2) / 2, top + headerH / 2 + 1);
+    // 왼쪽: 회사 라벨 + 제목
+    setFont(ctx, 23, 700);
+    ctx.fillStyle = "#9EC5E8";
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-  }
+    ft(ctx, "㈜동신 · 설비보전", x + 36, top + 46);
 
-  function drawPhotoFrame(top, bot){
-    var colW = CW / 2, headerH = 60;
-    ctx.strokeStyle = COL.line;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(M + 1, top + 1, CW - 2, bot - top - 2);
-    ctx.beginPath();
-    ctx.moveTo(M + colW, top + headerH);
-    ctx.lineTo(M + colW, bot);
-    ctx.stroke();
-  }
+    var title = "설비 수리 전·후 보고서";
+    setFont(ctx, 47, 900);
+    ctx.fillStyle = "#FFFFFF";
+    ft(ctx, title, x + 36, top + 108);
 
-  function drawPhotoCell(img, x, top, w, h, cap, idx, detail){
-    rr(ctx, x, top, w, h, 8);
-    ctx.fillStyle = COL.photoBg; ctx.fill();
-    ctx.strokeStyle = COL.photoLine; ctx.lineWidth = 1.5; ctx.stroke();
-    var p = 5;
-    if (img && img.naturalWidth){
-      var aw = w - 2 * p, ah = h - 2 * p;
-      var s = Math.min(aw / img.naturalWidth, ah / img.naturalHeight);
-      var dw = img.naturalWidth * s, dh = img.naturalHeight * s;
-      ctx.drawImage(img, x + p + (aw - dw) / 2, top + p + (ah - dh) / 2, dw, dh);
-    } else {
-      setFont(ctx, 22, 700);
-      ctx.fillStyle = "#9aa7b8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ft(ctx, "사진 없음", x + w / 2, top + h / 2);
+    // 내부용 상세 모드 태그
+    if (mode === "detail"){
+      var tw = ctx.measureText(title).width;
+      setFont(ctx, 20, 800);
+      var tagTxt = "내부 상세용";
+      var tagW = Math.ceil(ctx.measureText(tagTxt).width) + 30, tagH = 34;
+      var tx = x + 36 + tw + 20, ty = top + 108 - 33;
+      ctx.fillStyle = "rgba(255,255,255,0.16)";
+      rr(ctx, tx, ty, tagW, tagH, 17); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 1.5;
+      rr(ctx, tx, ty, tagW, tagH, 17); ctx.stroke();
+      ctx.fillStyle = "#DBEAFE";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ft(ctx, tagTxt, tx + tagW / 2, ty + tagH / 2 + 1);
       ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     }
-    // 번호 배지
-    ctx.beginPath();
-    ctx.arc(x + 21, top + 21, 15, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(15,23,42,.82)"; ctx.fill();
-    setFont(ctx, 19, 800);
-    ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ft(ctx, String(idx + 1), x + 21, top + 22);
-    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    /* v8: 사진 코멘트 — 깔끔 모드에서도 입력된 코멘트는 사진 아래 표시 (빈칸은 여백 없이 생략) */
-    var t = (cap || "").trim();
-    if (t){
-      setFont(ctx, 20, 600);
-      ctx.fillStyle = COL.sub;
-      var full = (detail ? (idx + 1) + ". " : "") + t;
-      var ls = wrapLines(ctx, full, w - 6);
-      if (ls.length > 2){
-        var l2 = ls[1];
-        while (l2.length > 1 && ctx.measureText(l2 + "…").width > w - 6) l2 = l2.slice(0, -1);
-        ls = [ls[0], l2 + "…"];
-      }
-      for (var li = 0; li < ls.length && li < 2; li++){
-        ft(ctx, ls[li], x + 2, top + h + 25 + li * 26);
-      }
+
+    // 오른쪽: 수리 구분 · 시운전 상태 알약 배지 2개
+    var isVendor = repairTypeOf(rec) === "vendor";
+    var typeBadge = isVendor
+      ? { txt: "🏢 업체 의뢰", bg: "#F97316", bd: "#FDBA74" }
+      : { txt: "🔧 사내 수리", bg: "#2563EB", bd: "#7DD3FC" };
+    var res = String(rec.testResult || "").trim();
+    var statusBadge;
+    if (res === "정상 가동") statusBadge = { txt: "✓ 정상 가동", bg: "#16A34A", bd: "#86EFAC" };
+    else if (!res) statusBadge = { txt: "⏳ 미완료", bg: "#EA580C", bd: "#FDBA74" };
+    else if (res === "재발생" || res === "수리 불가") statusBadge = { txt: (RES_STYLE[res] ? RES_STYLE[res].icon : "!") + " " + res, bg: "#DC2626", bd: "#FCA5A5" };
+    else statusBadge = { txt: (RES_STYLE[res] ? RES_STYLE[res].icon : "!") + " " + res, bg: "#EA580C", bd: "#FDBA74" };
+
+    var pillH = 46, pillGap = 12, fsP = 24, padR = 26;
+    setFont(ctx, fsP, 800);
+    var pw1 = Math.ceil(ctx.measureText(typeBadge.txt).width) + 46;
+    var pw2 = Math.ceil(ctx.measureText(statusBadge.txt).width) + 46;
+    function pill(b, pw, py){
+      var px = x + w - padR - pw;
+      rr(ctx, px, py, pw, pillH, pillH / 2);
+      ctx.fillStyle = b.bg; ctx.fill();
+      ctx.strokeStyle = b.bd; ctx.lineWidth = 1.5; ctx.stroke();
+      setFont(ctx, fsP, 800);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ft(ctx, b.txt, px + pw / 2, py + pillH / 2 + 1);
+      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     }
+    pill(typeBadge, pw1, top + 24);
+    pill(statusBadge, pw2, top + 24 + pillH + pillGap);
+
+    y = top + h;
   }
 
+  /* ---------- 2. 모던 메타 정보 카드 (수리 기간/작성일 · 작성자 · 설비명) ---------- */
+  function metaCard(){
+    var info = repairRangeInfo(rec);
+    var row1 = [
+      { label: info.label || "작성일", value: info.text || "－", size: 31, weight: 800, shrink: true, minSize: 21, frac: 0.50 },
+      { label: "작성자", value: (rec.author || "").trim() || "－", size: 29, weight: 700, frac: 0.22 },
+      { label: "설비명", value: (rec.equip || "").trim() || "－", size: 29, weight: 800, frac: 0.28 }
+    ];
+    var rows = [row1];
+    if (mode === "detail"){
+      rows.push([
+        { label: "작성 시각", value: fmtDateTime(rec.createdAt, true) || "－", size: 27, weight: 600, frac: 0.50 },
+        { label: "보고서 번호", value: shortId(rec.id), size: 27, weight: 700, frac: 0.50 }
+      ]);
+    }
+    var padX = 26, cardTop = y, r = 16;
+    var layouts = rows.map(function(cols){
+      var cells = [], maxH = 0;
+      cols.forEach(function(c){
+        var cw = Math.round(CW * c.frac);
+        var innerW = cw - padX * 2;
+        setFont(ctx, 20, 800);
+        var labelW = Math.ceil(ctx.measureText(c.label).width) + 24;
+        var fs = c.size, lines;
+        if (c.shrink){
+          setFont(ctx, fs, c.weight);
+          while (fs > c.minSize && ctx.measureText(c.value).width > innerW){ fs--; setFont(ctx, fs, c.weight); }
+          lines = (ctx.measureText(c.value).width > innerW)
+            ? wrapText(ctx, c.value, innerW, c.size, c.weight).slice(0, 2)
+            : [c.value];
+        } else {
+          lines = wrapText(ctx, c.value, innerW, c.size, c.weight);
+          if (lines.length > 2) lines = lines.slice(0, 2);
+        }
+        var lh = Math.round(fs * 1.26);
+        var hCell = 18 + 32 + 10 + lines.length * lh + 18;
+        if (hCell > maxH) maxH = hCell;
+        cells.push({ c: c, cw: cw, fs: fs, lines: lines, lh: lh, labelW: labelW });
+      });
+      return { cells: cells, h: Math.max(92, maxH) };
+    });
+    var cardH = 0;
+    layouts.forEach(function(L){ cardH += L.h; });
+
+    // 카드 배경·연한 테두리
+    rr(ctx, M, cardTop, CW, cardH, r);
+    ctx.fillStyle = "#FFFFFF"; ctx.fill();
+    ctx.strokeStyle = DC.cardBorder; ctx.lineWidth = 1.5;
+    rr(ctx, M, cardTop, CW, cardH, r); ctx.stroke();
+
+    var ry = cardTop;
+    layouts.forEach(function(L, ri){
+      if (ri > 0){
+        ctx.strokeStyle = DC.softBorder; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(M + 20, ry); ctx.lineTo(M + CW - 20, ry); ctx.stroke();
+      }
+      var cx = M;
+      L.cells.forEach(function(cell, ci){
+        if (ci > 0){
+          ctx.strokeStyle = DC.softBorder; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(cx, ry + 22); ctx.lineTo(cx, ry + L.h - 22); ctx.stroke();
+        }
+        var px = cx + padX, py = ry;
+        // 부드러운 라벨 배경 (#F1F5F9)
+        rr(ctx, px, py + 18, cell.labelW, 32, 9);
+        ctx.fillStyle = DC.soft; ctx.fill();
+        setFont(ctx, 20, 800);
+        ctx.fillStyle = DC.sub;
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ft(ctx, cell.c.label, px + 12, py + 18 + 17);
+        // 값
+        setFont(ctx, cell.fs, cell.c.weight);
+        ctx.fillStyle = cell.c.value === "－" ? "#94A3B8" : DC.ink;
+        ctx.textBaseline = "alphabetic";
+        var baseY = py + 18 + 32 + 10 + Math.round(cell.fs * 0.92);
+        for (var li = 0; li < cell.lines.length; li++){
+          ft(ctx, cell.lines[li], px, baseY + li * cell.lh);
+        }
+        cx += cell.cw;
+      });
+      ry += L.h;
+    });
+    y = cardTop + cardH;
+  }
+
+  /* ---------- 2b. 업체 의뢰: 은은한 오렌지 틴트 3칸 바 ---------- */
+  function vendorBar(){
+    var cols = [
+      { label: "의뢰 업체명", value: (rec.vendor || "").trim(), size: 27, weight: 800, color: "#7C2D12", frac: 0.40 },
+      { label: "수리 일정", value: [(rec.schedDate || "").trim(), (rec.schedMemo || "").trim()].filter(Boolean).join(" "), size: 26, weight: 700, color: "#7C2D12", frac: 0.34 },
+      { label: "견적가", value: (rec.quote || "").trim(), size: 27, weight: 800, color: "#C2410C", frac: 0.26 }
+    ];
+    var padX = 24, padY = 16, cardTop = y, r = 14;
+    var cws = [Math.round(CW * 0.40), Math.round(CW * 0.34)];
+    cws.push(CW - cws[0] - cws[1]);
+    var cells = [], maxLines = 1;
+    cols.forEach(function(c, i){
+      var innerW = cws[i] - padX * 2 - (i === 0 ? 8 : 0);
+      var val = c.value || "－";
+      var lines = wrapText(ctx, val, innerW, c.size, c.weight).slice(0, 3);
+      if (lines.length > maxLines) maxLines = lines.length;
+      cells.push({ c: c, cw: cws[i], lines: lines, empty: !c.value });
+    });
+    var lblH = 28, lh = 36;
+    var h = Math.max(96, padY + lblH + 8 + maxLines * lh + padY);
+
+    rr(ctx, M, cardTop, CW, h, r);
+    ctx.fillStyle = DC.orangeTint; ctx.fill();
+    ctx.strokeStyle = DC.orangeBorder; ctx.lineWidth = 1.5;
+    rr(ctx, M, cardTop, CW, h, r); ctx.stroke();
+    ctx.save(); rr(ctx, M, cardTop, CW, h, r); ctx.clip();
+    ctx.fillStyle = DC.orange; ctx.fillRect(M, cardTop, 8, h);
+    ctx.restore();
+
+    var cx = M;
+    cells.forEach(function(cell, i){
+      if (i > 0){
+        ctx.strokeStyle = "#FED7AA"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(cx, cardTop + 18); ctx.lineTo(cx, cardTop + h - 18); ctx.stroke();
+      }
+      var px = cx + padX + (i === 0 ? 8 : 0);
+      setFont(ctx, 20, 800);
+      ctx.fillStyle = DC.orangeDark;
+      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+      ft(ctx, cell.c.label, px, cardTop + padY + 20);
+      setFont(ctx, cell.c.size, cell.c.weight);
+      ctx.fillStyle = cell.empty ? "#D6A27A" : cell.c.color;
+      for (var li = 0; li < cell.lines.length; li++){
+        ft(ctx, cell.lines[li], px, cardTop + padY + lblH + 8 + cell.c.size + li * lh);
+      }
+      cx += cell.cw;
+    });
+    y = cardTop + h;
+  }
+
+  /* ---------- 3. 핵심 내용 카드 — 왼쪽 컬러 포인트 바 ---------- */
+  function infoCard(label, value, accent, labelColor){
+    var padL = 42, padR = 28, padY = 20, r = 16, cardTop = y;
+    var textW = CW - padL - padR;
+    var txt = (value != null && String(value).trim() !== "") ? String(value) : "－";
+    var empty = txt === "－";
+    var lines = wrapText(ctx, txt, textW, 28, 500);
+    var titleH = 28, gapT = 8, lh = 42;
+    var h = Math.max(104, padY + titleH + gapT + lines.length * lh + padY);
+
+    rr(ctx, M, cardTop, CW, h, r);
+    ctx.fillStyle = "#FFFFFF"; ctx.fill();
+    ctx.strokeStyle = DC.softBorder; ctx.lineWidth = 1.5;
+    rr(ctx, M, cardTop, CW, h, r); ctx.stroke();
+    ctx.save(); rr(ctx, M, cardTop, CW, h, r); ctx.clip();
+    ctx.fillStyle = accent; ctx.fillRect(M, cardTop, 9, h);
+    ctx.restore();
+
+    setFont(ctx, 23, 800);
+    ctx.fillStyle = labelColor || accent;
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ft(ctx, label, M + padL, cardTop + padY + 22);
+
+    setFont(ctx, 28, 500);
+    ctx.fillStyle = empty ? "#94A3B8" : DC.body;
+    var base = cardTop + padY + titleH + gapT + 28;
+    for (var i = 0; i < lines.length; i++){
+      ft(ctx, lines[i], M + padL, base + i * lh);
+    }
+    y = cardTop + h;
+  }
+
+  /* ---------- 4. 시운전 결과 카드 ---------- */
+  function testResultCard(){
+    var label = String(rec.testResult || "").trim();
+    var memo = String(rec.testMemo || "").trim();
+    var r = 16, padL = 42, padR = 28, padY = 20, cardTop = y;
+    var st = RES_STYLE[label] || { bg: "#E2E8F0", bd: "#94A3B8", fg: "#334155", icon: "✓" };
+    var accent = label === "정상 가동" ? DC.green : (label ? ((label === "재발생" || label === "수리 불가") ? DC.red : DC.orange) : "#94A3B8");
+    var labelColor = label === "정상 가동" ? "#166534" : (label ? ((label === "재발생" || label === "수리 불가") ? "#991B1B" : "#9A3412") : DC.muted);
+    var chipTxt = label ? (st.icon + " " + label) : "";
+    var chipH = 46, chipW = 0;
+    if (label){
+      setFont(ctx, 25, 800);
+      chipW = Math.ceil(ctx.measureText(chipTxt).width) + 40;
+    }
+    var memoLines = [];
+    if (memo){
+      setFont(ctx, 27, 500);
+      memoLines = wrapLines(ctx, memo, CW - padL - padR);
+    }
+    var titleH = 28;
+    var contentH = 0;
+    if (label) contentH += chipH;
+    if (memo){ if (label) contentH += 12; contentH += memoLines.length * 42; }
+    if (!contentH) contentH = 42;
+    var h = Math.max(104, padY + titleH + 10 + contentH + padY);
+
+    rr(ctx, M, cardTop, CW, h, r);
+    ctx.fillStyle = "#FFFFFF"; ctx.fill();
+    ctx.strokeStyle = DC.softBorder; ctx.lineWidth = 1.5;
+    rr(ctx, M, cardTop, CW, h, r); ctx.stroke();
+    ctx.save(); rr(ctx, M, cardTop, CW, h, r); ctx.clip();
+    ctx.fillStyle = accent; ctx.fillRect(M, cardTop, 9, h);
+    ctx.restore();
+
+    setFont(ctx, 23, 800);
+    ctx.fillStyle = labelColor;
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ft(ctx, "시운전 결과", M + padL, cardTop + padY + 22);
+
+    var cy = cardTop + padY + titleH + 10;
+    if (label){
+      rr(ctx, M + padL, cy, chipW, chipH, 12);
+      ctx.fillStyle = st.bg; ctx.fill();
+      ctx.strokeStyle = st.bd; ctx.lineWidth = 1.5; ctx.stroke();
+      setFont(ctx, 25, 800);
+      ctx.fillStyle = st.fg;
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ft(ctx, chipTxt, M + padL + 20, cy + chipH / 2 + 1);
+      ctx.textBaseline = "alphabetic";
+      cy += chipH + 12;
+    }
+    if (memo){
+      setFont(ctx, 27, 500);
+      ctx.fillStyle = DC.body;
+      for (var i = 0; i < memoLines.length; i++){
+        ft(ctx, memoLines[i], M + padL, cy + 27 + i * 42);
+      }
+    } else if (!label){
+      setFont(ctx, 28, 500);
+      ctx.fillStyle = "#94A3B8";
+      ft(ctx, "－", M + padL, cy + 28);
+    }
+    y = cardTop + h;
+  }
+
+  /* ---------- 5. 수리 전(Before) · 수리 후(After) 사진 섹션 ---------- */
   function photoSection(){
     var before = Array.isArray(rec.before) ? rec.before : [];
     var after = Array.isArray(rec.after) ? rec.after : [];
@@ -1539,134 +1710,157 @@ function renderDocPages(rec, mode){
       Promise.all(after.map(function(p){ return loadPhoto(p.data); }))
     ]).then(function(all){
       var imgsB = all[0], imgsA = all[1];
-      var colW = CW / 2, pad = 14, gap = 10, headerH = 60;
+      var colGap = 18, colW = (CW - colGap) / 2, headerH = 58;
+      function photoCols(n){ return n <= 1 ? 1 : 2; }
       var rowsB = before.length ? Math.ceil(before.length / photoCols(before.length)) : 0;
       var rowsA = after.length ? Math.ceil(after.length / photoCols(after.length)) : 0;
       var rows = Math.max(1, rowsB, rowsA);
       var maxN = Math.max(before.length, after.length);
       var cellH = rows === 1 ? 420 : rows === 2 ? 285 : rows === 3 ? 230 : rows === 4 ? 205 : 190;
       if (maxN <= 1 && rows === 1) cellH = 460;
-      /* v8: 사진 코멘트 — 상세 모드는 항상 코멘트 자리 확보, 깔끔 모드는 코멘트가 있는 줄만 확보 */
-      var CAP_SPACE = 58;
-      function rowHasCaption(r){
-        var sides = [
-          { arr: before, cols: photoCols(before.length) },
-          { arr: after, cols: photoCols(after.length) }
-        ];
-        for (var s = 0; s < sides.length; s++){
-          var arr = sides[s].arr, cols = sides[s].cols;
-          if (!arr.length) continue;
-          for (var c = 0; c < cols; c++){
-            var idx = r * cols + c;
-            if (idx < arr.length && String(arr[idx].cap || "").trim()) return true;
-          }
-        }
-        return false;
-      }
-      function rowCapH(r){ return (mode === "detail" || rowHasCaption(r)) ? CAP_SPACE : 0; }
-
-      function drawHeader(top, cont){ drawPhotoHeader(top, "수리 전 (Before)", "수리 후 (After)", cont); }
-
-      function drawCell(img, x, top, w, cap, idx){
-        drawPhotoCell(img, x, top, w, cellH, cap, idx, mode === "detail");
-      }
-
-      function drawSideRow(side, r){
-        var colX = side === "before" ? M : M + colW;
-        var innerX = colX + pad, innerW = colW - 2 * pad;
-        var arr = side === "before" ? before : after;
-        var imgs = side === "before" ? imgsB : imgsA;
-        var sideRows = side === "before" ? rowsB : rowsA;
-        var n = arr.length;
-        var rowTop = y;
-        if (n === 0){
-          if (r === 0){
-            rr(ctx, innerX, rowTop, innerW, cellH, 8);
-            ctx.fillStyle = "#f8fafc"; ctx.fill();
-            ctx.setLineDash([8, 6]);
-            ctx.strokeStyle = "#c3cfdd"; ctx.lineWidth = 2; ctx.stroke();
-            ctx.setLineDash([]);
-            setFont(ctx, 26, 700);
-            ctx.fillStyle = "#9aa7b8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ft(ctx, side === "before" ? "수리 전 사진 없음" : "수리 후 사진 없음", colX + colW / 2, rowTop + cellH / 2);
-            ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-          }
-          return;
-        }
-        var cols = photoCols(n);
-        var cellW = cols === 1 ? innerW : (innerW - gap) / 2;
-        for (var c = 0; c < cols; c++){
-          var idx = r * cols + c;
-          if (idx >= n) continue;
-          var x = innerX + c * (cellW + gap);
-          if (cols === 2 && r === sideRows - 1 && (n % 2 === 1) && c === 0 && idx === n - 1){
-            x = innerX + (cellW + gap) / 2; // 홀수 마지막 사진은 가운데로
-          }
-          drawCell(imgs[idx], x, rowTop, cellW, arr[idx].cap, idx);
-        }
-      }
-
+      var rowGap = 12;
       var secTop = y;
-      drawHeader(secTop, false);
-      y += headerH;
+
+      // 상단 둥근 컬러 바
+      function sideHeader(x, title, count, c1, c2){
+        var g = ctx.createLinearGradient(x, secTop, x + colW, secTop);
+        g.addColorStop(0, c1); g.addColorStop(1, c2);
+        rr(ctx, x, secTop, colW, headerH, 14);
+        ctx.fillStyle = g; ctx.fill();
+        setFont(ctx, 27, 800);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ft(ctx, title, x + 22, secTop + headerH / 2 + 1);
+        setFont(ctx, 22, 700);
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.textAlign = "right";
+        ft(ctx, count + "장", x + colW - 22, secTop + headerH / 2 + 1);
+        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+      }
+      sideHeader(M, "수리 전 (Before)", before.length, "#B91C1C", "#991B1B");
+      sideHeader(M + colW + colGap, "수리 후 (After)", after.length, "#1D4ED8", "#1E40AF");
+
+      y = secTop + headerH + rowGap;
+
+      // 캡션 줄 (최대 2줄 · 적힌 코멘트만)
+      function capLines(cap, w, detail, idx){
+        var t = String(cap || "").trim();
+        if (!t) return [];
+        setFont(ctx, 20, 600);
+        var full = (detail ? (idx + 1) + ". " : "") + t;
+        var ls = wrapLines(ctx, full, w - 24);
+        if (ls.length > 2){
+          var l2 = ls[1];
+          while (l2.length > 1 && ctx.measureText(l2 + "…").width > w - 24) l2 = l2.slice(0, -1);
+          ls = [ls[0], l2 + "…"];
+        }
+        return ls;
+      }
+      function capBandH(lines){ return lines.length ? (10 + lines.length * 27 + 10) : 0; }
+
+      function drawPhotoCard(img, cap, idx, x, top, w, h){
+        var rad = 12, p = 8;
+        rr(ctx, x, top, w, h, rad);
+        ctx.fillStyle = "#FFFFFF"; ctx.fill();
+        ctx.strokeStyle = DC.softBorder; ctx.lineWidth = 1.5;
+        rr(ctx, x, top, w, h, rad); ctx.stroke();
+        // 사진
+        var ix = x + p, iy = top + p, iw = w - 2 * p, ih = h - 2 * p;
+        ctx.save();
+        rr(ctx, ix, iy, iw, ih, 8); ctx.clip();
+        ctx.fillStyle = "#EEF2F7"; ctx.fillRect(ix, iy, iw, ih);
+        if (img && img.naturalWidth){
+          var s = Math.min(iw / img.naturalWidth, ih / img.naturalHeight);
+          var dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+          ctx.drawImage(img, ix + (iw - dw) / 2, iy + (ih - dh) / 2, dw, dh);
+        } else {
+          setFont(ctx, 22, 700);
+          ctx.fillStyle = "#94A3B8"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ft(ctx, "사진 없음", ix + iw / 2, iy + ih / 2);
+          ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+        }
+        ctx.restore();
+        // 흰색 번호 배지
+        var bx = x + 25, by = top + 25;
+        ctx.beginPath(); ctx.arc(bx, by, 16, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.fill();
+        ctx.strokeStyle = "rgba(15,23,42,0.16)"; ctx.lineWidth = 1.5; ctx.stroke();
+        setFont(ctx, 19, 800);
+        ctx.fillStyle = DC.ink;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ft(ctx, String(idx + 1), bx, by + 1);
+        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+        // 캡션 띠 — 적힌 코멘트만 연회색 띠로 정돈 (빈 코멘트는 0여백)
+        var ls = capLines(cap, w, mode === "detail", idx);
+        if (ls.length){
+          var bandTop = top + h + 8;
+          var bandH = 10 + ls.length * 27 + 10;
+          rr(ctx, x, bandTop, w, bandH, 9);
+          ctx.fillStyle = DC.soft; ctx.fill();
+          setFont(ctx, 20, 600);
+          ctx.fillStyle = DC.sub;
+          ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+          for (var li = 0; li < ls.length; li++){
+            ft(ctx, ls[li], x + 12, bandTop + 10 + 20 + li * 27);
+          }
+        }
+      }
 
       for (var r = 0; r < rows; r++){
-        drawSideRow("before", r);
-        drawSideRow("after", r);
-        y += cellH + rowCapH(r) + (r < rows - 1 ? gap : 0);
+        var rowTop = y;
+        var capH = 0;
+        // 그 줄의 캡션 띠 높이 먼저 계산 (좌우 행 정렬)
+        [["before", before], ["after", after]].forEach(function(sd){
+          var arr = sd[1], cols = photoCols(arr.length), n = arr.length;
+          if (!n) return;
+          var cw = cols === 1 ? colW : (colW - 12) / 2;
+          for (var c = 0; c < cols; c++){
+            var idx = r * cols + c;
+            if (idx >= n) continue;
+            var bh = capBandH(capLines(arr[idx].cap, cw, mode === "detail", idx));
+            if (bh > capH) capH = bh;
+          }
+        });
+
+        [["before", before, imgsB], ["after", after, imgsA]].forEach(function(sd, si){
+          var arr = sd[1], imgs = sd[2], n = arr.length;
+          var colX = si === 0 ? M : M + colW + colGap;
+          if (n === 0){
+            if (r === 0){
+              rr(ctx, colX, rowTop, colW, cellH, 12);
+              ctx.fillStyle = "#F8FAFC"; ctx.fill();
+              ctx.setLineDash([9, 7]);
+              ctx.strokeStyle = "#CBD5E1"; ctx.lineWidth = 2; ctx.stroke();
+              ctx.setLineDash([]);
+              setFont(ctx, 26, 700);
+              ctx.fillStyle = "#94A3B8";
+              ctx.textAlign = "center"; ctx.textBaseline = "middle";
+              ft(ctx, si === 0 ? "수리 전 사진 없음" : "수리 후 사진 없음", colX + colW / 2, rowTop + cellH / 2);
+              ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+            }
+            return;
+          }
+          var cols = photoCols(n);
+          var cellW = cols === 1 ? colW : (colW - 12) / 2;
+          var sideRows = Math.ceil(n / cols);
+          for (var c = 0; c < cols; c++){
+            var idx = r * cols + c;
+            if (idx >= n) continue;
+            var x = colX + c * (cellW + 12);
+            if (cols === 2 && r === sideRows - 1 && (n % 2 === 1) && c === 0 && idx === n - 1){
+              x = colX + (cellW + 12) / 2; // 홀수 마지막 사진은 가운데로
+            }
+            drawPhotoCard(imgs[idx], arr[idx].cap, idx, x, rowTop, cellW, cellH);
+          }
+        });
+
+        y = rowTop + cellH + capH + (r < rows - 1 ? rowGap : 0);
       }
-      drawPhotoFrame(secTop, y);
-      y += 22;
+      y += 6;
     });
   }
 
-  /* ---- 업체 의뢰 3칸 표: 의뢰 업체명 · 수리 일정 · 견적가 (깔끔/상세 모두 표시) ---- */
-  function vendorTable(){
-    var cols = [
-      { label: "의뢰 업체명", value: (rec.vendor || "").trim(), weight: 800, color: COL.text },
-      { label: "수리 일정", value: [ (rec.schedDate || "").trim(), (rec.schedMemo || "").trim() ].filter(Boolean).join(" "), weight: 700, color: COL.text },
-      { label: "견적가", value: (rec.quote || "").trim(), weight: 700, color: "#9a3412" }
-    ];
-    var colW = CW / 3, headH = 42, padX = 13, padY = 10, fs = 25, lh = 35;
-    var maxLines = 1;
-    cols.forEach(function(c){
-      c.empty = !c.value;
-      c.lines = wrapText(ctx, c.empty ? "－" : c.value, colW - padX * 2, fs, c.weight);
-      if (c.lines.length > maxLines) maxLines = c.lines.length;
-    });
-    var valH = Math.max(58, maxLines * lh + padY * 2);
-    var h = headH + valH;
-    ensure(h);
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(M, y, CW, h);
-    ctx.fillStyle = COL.labelBg; ctx.fillRect(M, y, CW, headH);
-    // 칸 머리글
-    setFont(ctx, 23, 800);
-    ctx.fillStyle = "#1c3a5e";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    cols.forEach(function(c, i){
-      ft(ctx, c.label, M + i * colW + colW / 2, y + headH / 2 + 1);
-    });
-    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    // 값
-    cols.forEach(function(c, i){
-      setFont(ctx, fs, c.weight);
-      ctx.fillStyle = c.empty ? "#9ca3af" : c.color;
-      var x = M + i * colW + padX;
-      for (var li = 0; li < c.lines.length; li++){
-        ft(ctx, c.lines[li], x, y + headH + padY + fs + 2 + li * lh);
-      }
-    });
-    // 테두리·구분선
-    ctx.strokeStyle = COL.line; ctx.lineWidth = 2;
-    ctx.strokeRect(M + 1, y + 1, CW - 2, h - 2);
-    ctx.beginPath(); ctx.moveTo(M, y + headH); ctx.lineTo(M + CW, y + headH); ctx.stroke();
-    for (var k = 1; k < 3; k++){
-      ctx.beginPath(); ctx.moveTo(M + k * colW, y); ctx.lineTo(M + k * colW, y + h); ctx.stroke();
-    }
-    y += h;
-  }
-
-  /* ---- 전체 보고서를 한 장(긴 세로형)에 그린다 ---- */
+  /* ---------- 전체 보고서를 한 장(긴 세로형)에 그린다 ---------- */
   function drawAll(dry){
     ctx = dry ? makeDryCtx() : cv.getContext("2d");
     if (!dry){
@@ -1680,32 +1874,28 @@ function renderDocPages(rec, mode){
     }
     y = M;
 
-    // 제목
-    setFont(ctx, 50, 900);
-    ctx.fillStyle = COL.title;
-    ctx.textAlign = "center";
-    ft(ctx, "설비 수리 전·후 보고서", W / 2, M + 44);
-    ctx.textAlign = "left";
-    y = M + 88;
+    headerBanner();
+    y += GAP;
 
-    // 작성일 · 작성자
-    kv2Row("작성일", rec.date || "", "작성자", rec.author || "");
-
-    // 내부용 상세: 작성 시각 · 보고서 번호
-    if (mode === "detail"){
-      kv2Row("작성 시각", fmtDateTime(rec.createdAt, true), "보고서 번호", shortId(rec.id));
+    metaCard();
+    if (repairTypeOf(rec) === "vendor"){
+      y += GAP;
+      vendorBar();
     }
+    y += GAP;
 
-    equipRow();
-    if (repairTypeOf(rec) === "vendor") vendorTable();
-    kvRow("고장 원인", rec.cause || "");
-    kvRow("수리 조치", rec.action || "");
+    infoCard("고장 원인", rec.cause || "", DC.red, "#B91C1C");
+    y += GAP;
+    infoCard("수리 조치", rec.action || "", DC.blue, "#0369A1");
 
     return photoSection().then(function(){
-      kvRow("교체 부품", rec.parts || "");
-      testResultRow();
+      y += 8;
+      infoCard("교체 부품", rec.parts || "", "#64748B", "#334155");
+      y += GAP;
+      testResultCard();
       if (mode === "detail"){
-        kvRow("임시조치·메모", rec.memo || "");
+        y += GAP;
+        infoCard("임시조치·메모", rec.memo || "", "#D97706", "#B45309");
       }
       return y;
     });
@@ -1726,10 +1916,10 @@ function renderDocPages(rec, mode){
     return drawAll(false).then(function(){
       // 꼬리말 (항상 1 / 1)
       ctx.setTransform(S, 0, 0, S, 0, 0);
-      ctx.strokeStyle = "#d7dee8"; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#E2E8F0"; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(M, H - 78); ctx.lineTo(W - M, H - 78); ctx.stroke();
       setFont(ctx, 21, 600);
-      ctx.fillStyle = "#64748b";
+      ctx.fillStyle = "#64748B";
       ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
       var leftText = mode === "detail"
         ? ("내부용 상세 · " + shortId(rec.id) + " · 출력 " + fmtDateTime(new Date().toISOString()))
@@ -1888,9 +2078,9 @@ function buildBandText(rec){
   var res = String(rec.testResult || "").trim();
   var lines = ["[설비 수리보고] " + (String(rec.equip || "").trim() || "설비명 없음") + " (" + typeLabel + (res ? " / " + res : "") + ")"];
   var who = [];
-  var date = String(rec.date || "").trim();
+  var range = repairRangeInfo(rec);
   var author = String(rec.author || "").trim();
-  if (date) who.push("작성일: " + date);
+  if (range.text) who.push((range.multi ? "수리 기간: " : "작성일: ") + range.text);
   if (author) who.push("작성자: " + author);
   if (who.length) lines.push("- " + who.join(" / "));
   if (rt === "vendor"){
@@ -1984,7 +2174,7 @@ function printDoc(){
 function restoreDraft(){
   return idbGet("drafts", "current").then(function(d){
     if (!d) return;
-    var has = ["equip", "cause", "action", "parts", "testResult", "testMemo", "memo", "vendor", "schedDate", "schedMemo", "quote"].some(function(k){ return !!(d[k] && String(d[k]).trim()); }) ||
+    var has = ["equip", "cause", "action", "parts", "testResult", "testMemo", "memo", "endDate", "vendor", "schedDate", "schedMemo", "quote"].some(function(k){ return !!(d[k] && String(d[k]).trim()); }) ||
               d.repairType === "vendor" ||
               ((d.before && d.before.length) || (d.after && d.after.length));
     if (!has) return;
@@ -1992,6 +2182,7 @@ function restoreDraft(){
       id: d.editId || null,
       createdAt: d.createdAt || null,
       date: d.date || todayStr(),
+      endDate: d.endDate || "",
       author: d.author || lsGet(LS_AUTHOR) || "",
       equip: d.equip || "", cause: d.cause || "", action: d.action || "", parts: d.parts || "",
       repairType: repairTypeOf(d), vendor: d.vendor || "",
@@ -2000,6 +2191,8 @@ function restoreDraft(){
       before: (d.before || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; }),
       after: (d.after || []).map(function(p){ return { id: p.id || uid("p"), cap: p.cap || "", data: p.data }; })
     };
+    endDateUserCleared = false;
+    endAutoOffer = false;
     fillForm();
     toast("작성 중이던 내용을 불러왔어요", 2600);
   }).catch(function(e){ console.warn("초안 복원 실패", e); });
@@ -2024,10 +2217,15 @@ function bindEvents(){
         syncEquipTypeChips();
       }
       if (key === "schedMemo") syncSchedChips();
+      if (key === "date") {
+        syncEndHint();
+        var sd = ymdDayNum(state.date), ed = ymdDayNum(state.endDate);
+        if (sd != null && ed != null && ed < sd) toast("완료일이 작성일보다 빨라요 · 날짜를 다시 확인해 주세요", 2600);
+      }
       scheduleDraft();
     };
     el.addEventListener("input", onField);
-    if (key === "schedDate") el.addEventListener("change", onField);
+    if (key === "schedDate" || key === "date") el.addEventListener("change", onField);
   });
 
   // 작성자 원탭 선택 칩 (백민수 과장 / 송원일 부장 / 이광욱 대리) — 누르면 바로 입력 + localStorage 기억
@@ -2134,8 +2332,52 @@ function bindEvents(){
       var v = b.dataset.v;
       state.testResult = (state.testResult === v) ? "" : v;
       syncTestChips();
+      /* v9: 미완료 건 이어쓰기 중 「정상 가동」을 고르면 완료일을 오늘로 자동 입력 (사용자가 직접 지운 경우는 덮어쓰지 않음) */
+      if (state.testResult === "정상 가동" && endAutoOffer && !state.endDate && !endDateUserCleared){
+        state.endDate = todayStr();
+        $("#fEndDate").value = state.endDate;
+        endAutoOffer = false;
+        toast("완료일을 오늘로 채웠어요 · 다르면 바꿔 주세요", 2600);
+      }
+      syncEndHint();
       scheduleDraft();
     });
+  });
+
+  // v9: 완료일 입력칸 · 오늘 버튼 · × 지우기
+  var onEndDateField = function(){
+    var v = ($("#fEndDate").value || "").trim();
+    state.endDate = v;
+    endDateUserCleared = !v;
+    syncEndHint();
+    var sd = ymdDayNum(state.date), ed = ymdDayNum(v);
+    if (sd != null && ed != null && ed < sd) toast("완료일이 작성일보다 빨라요 · 날짜를 다시 확인해 주세요", 2600);
+    scheduleDraft();
+  };
+  $("#fEndDate").addEventListener("input", onEndDateField);
+  $("#fEndDate").addEventListener("change", onEndDateField);
+  $("#btnEndToday").addEventListener("click", function(){
+    var t = todayStr();
+    var wasEmpty = !state.endDate;
+    state.endDate = t;
+    $("#fEndDate").value = t;
+    endDateUserCleared = false;
+    endAutoOffer = false;
+    syncEndHint();
+    var sd = ymdDayNum(state.date);
+    if (sd != null && ymdDayNum(t) < sd) toast("작성일이 오늘보다 뒤예요 · 날짜를 확인해 주세요", 2600);
+    else toast(wasEmpty ? "완료일을 오늘로 넣었어요" : "완료일을 오늘로 바꿨어요", 1800);
+    scheduleDraft();
+  });
+  $("#btnEndClear").addEventListener("click", function(){
+    var was = !!state.endDate;
+    state.endDate = "";
+    $("#fEndDate").value = "";
+    endDateUserCleared = true;
+    endAutoOffer = false;
+    syncEndHint();
+    scheduleDraft();
+    toast(was ? "완료일을 지웠어요 · 작성일만 표시해요" : "완료일 비움 · 자동으로 채우지 않아요", was ? 2000 : 2200);
   });
 
   // 사진 입력
