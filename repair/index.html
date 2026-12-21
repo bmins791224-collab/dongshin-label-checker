@@ -79,6 +79,13 @@ input,textarea{font-family:inherit;}
 .rtchip:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25);}
 .rtchip.on[data-v="direct"]{background:linear-gradient(135deg,#1d4ed8,#0284c7);border-color:#38bdf8;color:#fff;}
 .rtchip.on[data-v="vendor"]{background:linear-gradient(135deg,#c2410c,#f97316);border-color:#fdba74;color:#fff;}
+/* 수리 일정 원탭 시간 칩 (오전 / 오후 / 종일 / 협의) */
+.schedchips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
+.schedchips .chip{height:42px;padding:0 2px;display:flex;align-items:center;justify-content:center;border-radius:11px;font-size:14.5px;}
+.schedchips .chip.on{background:linear-gradient(135deg,#c2410c,#f97316);border-color:#fdba74;color:#fff;}
+/* 작성자 원탭 선택 칩 (백민수 과장 / 송원일 부장 / 이광욱 대리) */
+.authorchips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+.authorchips .chip{height:42px;padding:0 2px;display:flex;align-items:center;justify-content:center;border-radius:11px;font-size:13.5px;letter-spacing:-.2px;}
 .vendorbox{background:#0d1729;border:1.5px dashed #f97316;border-radius:14px;padding:11px 10px;display:flex;flex-direction:column;gap:10px;}
 .vendorbox .vnote{font-size:11.5px;font-weight:700;color:#fdba74;line-height:1.4;}
 .qhint{font-size:11.5px;font-weight:700;color:#9fb6d9;line-height:1.4;}
@@ -204,7 +211,7 @@ input,textarea{font-family:inherit;}
     <div class="brand">
       <span class="logo">🛠️</span>
       <span>수리보고서</span>
-      <span class="ver">v3</span>
+      <span class="ver">v4</span>
     </div>
     <div class="topbtns">
       <button type="button" id="installBtn" class="tbtn hidden">📲 설치</button>
@@ -224,15 +231,18 @@ input,textarea{font-family:inherit;}
     </div>
 
     <section class="card">
-      <div class="row2">
-        <label class="field">
-          <span>작성일</span>
-          <input type="date" id="fDate">
-        </label>
-        <label class="field">
-          <span>작성자</span>
-          <input type="text" id="fAuthor" placeholder="이름 (예: OOO 과장)" autocomplete="off" enterkeyhint="done">
-        </label>
+      <label class="field">
+        <span>작성일</span>
+        <input type="date" id="fDate">
+      </label>
+      <div class="field">
+        <span>작성자 <small>이름을 누르면 바로 입력 · 직접 입력도 가능</small></span>
+        <div class="chips authorchips" id="authorChips">
+          <button type="button" class="chip" data-v="백민수 과장">백민수 과장</button>
+          <button type="button" class="chip" data-v="송원일 부장">송원일 부장</button>
+          <button type="button" class="chip" data-v="이광욱 대리">이광욱 대리</button>
+        </div>
+        <input type="text" id="fAuthor" placeholder="이름 (예: OOO 과장)" autocomplete="off" enterkeyhint="done">
       </div>
 
       <div class="field">
@@ -263,6 +273,15 @@ input,textarea{font-family:inherit;}
             <span>시간·메모 <small>선택</small></span>
             <input type="text" id="fSchedMemo" placeholder="예: 오전 방문" autocomplete="off">
           </label>
+        </div>
+        <div class="field">
+          <span>수리 시간 <small>칩을 누르면 바로 입력 · 다시 누르면 해제</small></span>
+          <div class="chips schedchips" id="schedChips">
+            <button type="button" class="chip" data-v="오전">오전</button>
+            <button type="button" class="chip" data-v="오후">오후</button>
+            <button type="button" class="chip" data-v="종일">종일</button>
+            <button type="button" class="chip" data-v="협의">협의</button>
+          </div>
         </div>
         <label class="field">
           <span>견적가 <small>금액 · VAT 별도 등 메모 가능</small></span>
@@ -584,6 +603,18 @@ function syncRepairType(){
   });
   $("#vendorBox").classList.toggle("hidden", !isV);
 }
+function syncSchedChips(){
+  var cur = (state.schedMemo || "").trim();
+  $$("#schedChips .chip").forEach(function(b){
+    b.classList.toggle("on", b.dataset.v === cur);
+  });
+}
+function syncAuthorChips(){
+  var cur = (state.author || "").trim();
+  $$("#authorChips .chip").forEach(function(b){
+    b.classList.toggle("on", b.dataset.v === cur);
+  });
+}
 
 /* 견적가: 숫자만 치면 350,000원처럼 콤마·원을 붙여 안내 */
 function formatQuoteDigits(raw){
@@ -612,6 +643,7 @@ function normalizeQuote(){
 function fillForm(){
   $("#fDate").value = state.date || todayStr();
   $("#fAuthor").value = state.author || "";
+  syncAuthorChips();
   $("#fEquip").value = state.equip || "";
   $("#fVendor").value = state.vendor || "";
   $("#fSchedDate").value = state.schedDate || "";
@@ -626,6 +658,7 @@ function fillForm(){
   syncHoChips();
   syncTestChips();
   syncRepairType();
+  syncSchedChips();
   renderPhotos();
   updateEditBanner();
 }
@@ -1606,12 +1639,24 @@ function bindEvents(){
     var el = $(pair[0]), key = pair[1];
     var onField = function(){
       state[key] = el.value;
-      if (key === "author") lsSet(LS_AUTHOR, el.value.trim());
+      if (key === "author") { lsSet(LS_AUTHOR, el.value.trim()); syncAuthorChips(); }
       if (key === "equip") syncHoChips();
+      if (key === "schedMemo") syncSchedChips();
       scheduleDraft();
     };
     el.addEventListener("input", onField);
     if (key === "schedDate") el.addEventListener("change", onField);
+  });
+
+  // 작성자 원탭 선택 칩 (백민수 과장 / 송원일 부장 / 이광욱 대리) — 누르면 바로 입력 + localStorage 기억
+  $$("#authorChips .chip").forEach(function(b){
+    b.addEventListener("click", function(){
+      state.author = b.dataset.v;
+      $("#fAuthor").value = state.author;
+      lsSet(LS_AUTHOR, state.author);
+      syncAuthorChips();
+      scheduleDraft();
+    });
   });
 
   // 견적가: 입력 중 콤마·원 미리보기, 입력칸 포함하면 350,000원 자동 정리
@@ -1623,6 +1668,18 @@ function bindEvents(){
     b.addEventListener("click", function(){
       state.repairType = b.dataset.v === "vendor" ? "vendor" : "direct";
       syncRepairType();
+      scheduleDraft();
+    });
+  });
+
+  // 수리 일정 시간 칩 (오전 / 오후 / 종일 / 협의) — 누르면 시간·메모에 바로 입력, 다시 누르면 해제
+  $$("#schedChips .chip").forEach(function(b){
+    b.addEventListener("click", function(){
+      var v = b.dataset.v;
+      var cur = (state.schedMemo || "").trim();
+      state.schedMemo = (cur === v) ? "" : v;
+      $("#fSchedMemo").value = state.schedMemo;
+      syncSchedChips();
       scheduleDraft();
     });
   });
