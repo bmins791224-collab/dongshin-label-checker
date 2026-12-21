@@ -91,11 +91,14 @@ input{font-family:inherit;}
 .bi-cell .v{font-size:15.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;line-height:1.25;}
 .bi-meta{font-size:11px;font-weight:700;color:var(--muted);margin-top:4px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
-/* ---------- 릴 번호 범위 (선택) ---------- */
-.reel-range{display:flex;align-items:center;gap:6px;background:#0e1830;border:1.5px solid var(--line);border-radius:13px;padding:5px 8px;min-height:54px;}
+/* ---------- 릴 번호 범위 (선택 · 비우면 수량·BOX번호로 자동 계산) ---------- */
+.reel-range{display:flex;flex-direction:column;align-items:stretch;gap:4px;background:#0e1830;border:1.5px solid var(--line);border-radius:13px;padding:5px 8px 6px;}
 .reel-range.on{border-color:#0ea5e9;background:#0c1c34;box-shadow:0 0 0 2px rgba(56,189,248,.18);}
+.reel-range .rr-row{display:flex;align-items:center;gap:6px;min-width:0;}
 .reel-range .rr-lbl{flex:none;font-size:12px;font-weight:900;color:var(--blue);line-height:1.15;}
 .reel-range .rr-lbl small{display:block;font-size:9.5px;font-weight:700;color:var(--muted);margin-top:2px;letter-spacing:-.2px;}
+.reel-range .rr-hint{font-size:10px;font-weight:800;color:#9fb2d0;text-align:center;line-height:1.3;letter-spacing:-.25px;}
+.reel-range .rr-hint b{color:#7dd3fc;font-weight:900;}
 .reel-range input{flex:1;width:0;min-width:0;height:46px;border-radius:10px;border:1.5px solid #334868;background:#0b1528;color:var(--text);font-size:20px;font-weight:900;text-align:center;outline:none;padding:0 4px;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;}
 .reel-range input::-webkit-outer-spin-button,.reel-range input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
 .reel-range input:focus{border-color:var(--blue);background:#0d1b33;}
@@ -143,7 +146,7 @@ input{font-family:inherit;}
 .tr.head{padding:5px 7px;font-size:11px;font-weight:800;color:#cbd5e1;background:rgba(255,255,255,.07);}
 .tr.head > div:nth-child(4){text-align:center;}
 .tr .k{font-size:12.5px;font-weight:900;color:#cbd5e1;line-height:1.15;}
-.tr .val{font-size:16px;font-weight:900;word-break:break-all;line-height:1.2;font-variant-numeric:tabular-nums;}
+.tr .val{font-size:16px;font-weight:900;word-break:keep-all;overflow-wrap:anywhere;line-height:1.2;font-variant-numeric:tabular-nums;}
 .tr .val.ref{color:#cbd5e1;font-weight:700;}
 .tr.bad{background:rgba(220,38,38,.40);box-shadow:inset 4px 0 0 #f87171;}
 .tr.bad .val{color:#fff;text-shadow:0 0 10px rgba(248,113,113,.9);}
@@ -290,7 +293,7 @@ input{font-family:inherit;}
 <body>
 <div id="app">
   <header class="topbar">
-    <div class="brand"><span class="logo">✓</span><span>라벨 일치 검사</span><span class="ver">v3</span></div>
+    <div class="brand"><span class="logo">✓</span><span>라벨 일치 검사</span><span class="ver">v4</span></div>
     <div class="topbtns">
       <button id="btnHistory" class="tbtn">📥 이력(CSV)</button>
       <button id="btnSettings" class="tbtn">⚙ 설정</button>
@@ -321,10 +324,13 @@ input{font-family:inherit;}
     </div>
     <div class="baseinfo" id="baseInfo"></div>
     <div class="reel-range" id="reelRangeBox">
-      <div class="rr-lbl">릴 번호 범위<small>선택 · 빈칸이면 미검사</small></div>
-      <input id="inReelMin" type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="시작" autocomplete="off" aria-label="릴 번호 시작">
-      <span class="rr-tilde">~</span>
-      <input id="inReelMax" type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="끝" autocomplete="off" aria-label="릴 번호 끝">
+      <div class="rr-row">
+        <div class="rr-lbl">릴 번호 범위<small>선택 · 직접 입력(수동)</small></div>
+        <input id="inReelMin" type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="시작" autocomplete="off" aria-label="릴 번호 시작">
+        <span class="rr-tilde">~</span>
+        <input id="inReelMax" type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="끝" autocomplete="off" aria-label="릴 번호 끝">
+      </div>
+      <div class="rr-hint" id="reelHint">비워 두면 수량·BOX번호로 <b>자동 계산</b> (예: 0004 → 19~24)</div>
     </div>
     <button id="btnCamBase" class="cam-btn base">📷 찍기 · ① 기준 라벨</button>
     <input id="inReaderBase" class="reader" type="text" placeholder="🔫 리더기로 ① 기준 라벨 스캔 후 Enter" autocomplete="off" enterkeyhint="done">
@@ -770,7 +776,7 @@ function qtyEqual(a, b) {
   return Number(sa) === Number(sb);
 }
 
-/* ---------------- 🔢 릴 번호 범위 (선택) — 예: 19 ~ 24 / 한 칸만 쓰면 단일 번호 ---------------- */
+/* ---------------- 🔢 릴 번호 범위 (수동) — 예: 19 ~ 24 / 한 칸만 쓰면 단일 번호 ---------------- */
 function cleanReelNum(v) { return String(v == null ? "" : v).replace(/[^0-9]/g, "").slice(0, 4); }
 function reelRangeInfo() {
   const a = cleanReelNum(state.reelMin), b = cleanReelNum(state.reelMax);
@@ -787,6 +793,56 @@ function reelNumber(v) {
   if (!d) return null;
   const n = Number(d);
   return isFinite(n) ? n : null;
+}
+const parseReelNum = reelNumber;
+function padReel4(n) {
+  if (n == null || n === "" || !isFinite(Number(n))) return "—";
+  const s = String(Math.max(0, Math.floor(Number(n))));
+  return s.length >= 4 ? s : ("0000" + s).slice(-4);
+}
+function padRng2(n) {
+  const s = String(Math.max(0, Math.floor(Number(n) || 0)));
+  return s.length >= 2 ? s : "0" + s;
+}
+
+/* ---------------- 🤖 릴 번호 범위 자동 계산 (2026-12-21 현장 실사진으로 확인) ----------------
+   · BOX 수량 ÷ 보빈 수량 = BOX당 릴 수 (예: 66,000 ÷ 11,000 = 6)
+   · Box/Reel# 0004 → (4-1)*6+1 ~ 4*6 = 19~24
+   · 보빈 0030 → Box 0005용(25~30) → 19~24 밖 → 🚨 NG
+   · 수량이 같으면(5,000 == 5,000) 자동 계산하지 않고 품번·LOT만 판정
+   · 수동 입력칸에 값이 하나라도 있으면 수동 범위가 우선 */
+function autoReelRangeInfo(base, cmp) {
+  if (!base || !cmp) return null;
+  const toInt = v => { const d = String(v == null ? "" : v).replace(/[^0-9]/g, ""); return d ? parseInt(d, 10) : NaN; };
+  const boxQty = toInt(base.qty), reelQty = toInt(cmp.qty);
+  const boxNum = reelNumber(base.bin);
+  if (!isFinite(boxQty) || !isFinite(reelQty)) return null;
+  if (!(boxQty > reelQty && reelQty > 0)) return null;
+  if (boxQty % reelQty !== 0) return null;
+  const reelsPerBox = boxQty / reelQty;
+  if (reelsPerBox < 2 || reelsPerBox > 100) return null;
+  if (!(boxNum >= 1)) return null;
+  const lo = (boxNum - 1) * reelsPerBox + 1, hi = boxNum * reelsPerBox;
+  const text = padRng2(lo) + "~" + padRng2(hi);
+  const boxText = "Box " + padReel4(boxNum);
+  return { lo: lo, hi: hi, text: text, auto: true, boxNum: boxNum, reelsPerBox: reelsPerBox,
+           boxText: boxText, label: boxText + " 자동 " + text };
+}
+function effectiveReelRange(base, cmp) {
+  const manual = reelRangeInfo();
+  if (manual) return { lo: manual.lo, hi: manual.hi, text: manual.text, auto: false };
+  return autoReelRangeInfo(base, cmp);
+}
+function reelRangeLabel(rr) { return !rr ? "" : (rr.auto ? rr.label : rr.text); }
+function reelSummaryFrom(cmpBin, rr) {
+  if (!rr) return "";
+  const r = reelRangeLabel(rr);
+  return "릴 " + padReel4(reelNumber(cmpBin)) + " (" + (rr.auto ? r : "기준 " + r) + ")";
+}
+function reelSummary(entry) {
+  if (!entry || !String(entry.reelRange || "").trim()) return "";
+  const r = String(entry.reelRange).trim();
+  return "릴 " + padReel4(reelNumber(entry.cmpBin)) + " (" + (entry.reelAuto ? r : "기준 " + r) + ")";
 }
 function syncReelInputs() {
   try {
@@ -1074,7 +1130,7 @@ function comboShareTitle(entry) {
 function comboShareText(entry) {
   const ok = entry.result === "OK";
   const w = String(entry.worker || "").trim() || "—", p = String(entry.press || "").trim() || "—";
-  const reel = entry.reelRange ? " · 릴 " + (entry.cmpBin || "—") + " (기준 " + entry.reelRange + ")" : "";
+  const reel = entry.reelRange ? " · " + reelSummary(entry) : "";
   return (ok ? "✅ 라벨 일치 OK" : "🚨 라벨 불일치 NG") +
          " · 품번 " + (entry.baseItem || "—") + " · LOT " + (entry.baseLot || "—") + reel +
          (ok ? "" : (entry.note ? " · " + entry.note : "")) +
@@ -1167,9 +1223,9 @@ function drawComboCanvas(e, refImg, cmpImg) {
   let sx = Math.round((W - totalW) / 2);
   for (const [txt, col] of segs) { ctx.fillStyle = col; ctx.fillText(txt, sx, line2Y); sx += ctx.measureText(txt).width; }
 
-  // 릴 번호 범위(선택) — 예: 릴 0030 (기준 19~24)
+  // 릴 번호 범위(수동 또는 자동) — 예: 릴 0030 (기준 19~24) / 릴 0021 (Box 0004 자동 19~24)
   if (reelRange) {
-    const lr = "릴 " + (e.cmpBin || "—") + " (기준 " + reelRange + ")";
+    const lr = reelSummary(e);
     fitCanvasFont(ctx, lr, innerW, 900, 44, 24);
     ctx.textAlign = "center";
     ctx.fillStyle = e.reelPass === false ? "#fca5a5" : "#86efac";
@@ -1490,14 +1546,26 @@ function judgeAndShow(cmp, source, photoFile) {
   const lotEq = lotEqual(base.lot, cmp.lot);
   const qtyEq = qtyEqual(base.qty, cmp.qty);
   const bothEmpty = (a, b) => !String(a || "").trim() && !String(b || "").trim();
-  // 🔢 릴 번호 범위(선택) — 비어 있으면 기존처럼 품번·LOT만 판정
-  const rr = reelRangeInfo();
+  // 🔢 릴 번호 범위 — 수동 입력이 있으면 수동, 둘 다 비어 있으면 수량·BOX번호로 자동 계산
+  //    (자동 계산도 해당 안 되면 기존처럼 품번·LOT만 판정)
+  const rr = effectiveReelRange(base, cmp);
   const cmpReelNo = reelNumber(cmp.bin);
   let reelEqual = false, reelReason = "";
   if (rr) {
     reelEqual = cmpReelNo != null && cmpReelNo >= rr.lo && cmpReelNo <= rr.hi;
-    if (cmpReelNo == null) reelReason = "릴 번호 없음 (기준 " + rr.text + ")";
-    else if (!reelEqual) reelReason = "릴 번호 범위 벗어남 (" + (cmp.bin || "—") + " · 기준 " + rr.text + ")";
+    if (rr.auto) {
+      if (cmpReelNo == null) {
+        reelReason = "릴 번호 없음 · " + rr.boxText + " 기준 " + rr.text;
+      } else if (!reelEqual) {
+        const actualBox = Math.max(1, Math.ceil(cmpReelNo / rr.reelsPerBox));
+        const reelDisp = padReel4(cmpReelNo);
+        reelReason = "릴 번호 범위 벗어남 (" + reelDisp + " · " + rr.boxText + " 기준 " + rr.text +
+                     " · " + reelDisp + "은 Box " + padReel4(actualBox) + "용)";
+      }
+    } else {
+      if (cmpReelNo == null) reelReason = "릴 번호 없음 (기준 " + rr.text + ")";
+      else if (!reelEqual) reelReason = "릴 번호 범위 벗어남 (" + (cmp.bin || "—") + " · 기준 " + rr.text + ")";
+    }
   }
   const rows = [
     { key: "item", label: "품번", liked: "item", judged: true, equal: itemEq, neutral: false,
@@ -1509,8 +1577,8 @@ function judgeAndShow(cmp, source, photoFile) {
     { key: "box", label: "BOX(릴)", judged: false, equal: normLot(base.bin) === normLot(cmp.bin) && !!normLot(base.bin), neutral: false,
       dispA: base.bin || "—", dispB: cmp.bin || "—" }
   ];
-  if (rr) rows.push({ key: "reel", label: "릴 범위", judged: true, equal: reelEqual, neutral: false,
-    dispA: rr.text, dispB: cmp.bin || "—", reason: reelReason });
+  if (rr) rows.push({ key: "reel", label: rr.auto ? "릴 자동" : "릴 범위", judged: true, equal: reelEqual, neutral: false,
+    dispA: reelRangeLabel(rr), dispB: padReel4(reelNumber(cmp.bin)), reason: reelReason, auto: !!rr.auto });
   const badRows = rows.filter(r => r.judged && !r.equal);
   const ok = badRows.length === 0;
   const note = ok ? "일치" : badRows.map(r => r.reason || (r.label + " 다름")).join(", ");
@@ -1529,7 +1597,7 @@ function judgeAndShow(cmp, source, photoFile) {
     baseLot: base.lot || "", cmpLot: cmp.lot || "",
     baseQty: base.qty || "", cmpQty: cmp.qty || "",
     baseBin: base.bin || "", cmpBin: cmp.bin || "",
-    reelRange: rr ? rr.text : "", reelPass: rr ? reelEqual : null,
+    reelRange: rr ? reelRangeLabel(rr) : "", reelAuto: !!(rr && rr.auto), reelPass: rr ? reelEqual : null,
     note: note,
     hasPhotos: 0
   };
@@ -1573,8 +1641,9 @@ function showResult(ok, rows, badRows, note, time, rr, cmpBin) {
   const ov = $("resultOverlay");
   ov.className = "overlay show " + (ok ? "ok" : "ng");
   $("resBanner").textContent = ok ? "✅ OK 일치!" : "🚨 NG 불일치! 혼입 주의";
+  const reelSum = reelSummaryFrom(cmpBin, rr);
   $("resSub").textContent = ok
-    ? "기준 라벨과 비교 라벨이 일치합니다 — 다음 ② 비교 라벨을 바로 찍으세요"
+    ? ("기준 라벨과 비교 라벨이 일치합니다" + (reelSum ? " — " + reelSum : "") + " — 다음 ② 비교 라벨을 바로 찍으세요")
     : badRows.map(r => r.reason || (r.label + " 다름")).join(" · ") + " — 혼입 주의! 격리 후 확인하세요";
 
   const chips = ok
@@ -1596,7 +1665,7 @@ function showResult(ok, rows, badRows, note, time, rr, cmpBin) {
   const w = String(state.worker || "").trim(), p = String(state.press || "").trim();
   $("resMeta").textContent = "시각 " + time.slice(11) + " · 작업자 " + (w || "—") + " · 호기 " + (p || "—") +
     (p && pressAutoNow ? "(LOT 자동)" : "") +
-    (rr ? " · 릴 " + (cmpBin || "—") + " (기준 " + rr.text + ")" : "") +
+    (reelSum ? " · " + reelSum : "") +
     " · OK " + state.counts.ok + "건 · NG " + state.counts.ng + "건";
 
   const showNextClose = ok || !resultLocked;
@@ -1709,13 +1778,43 @@ async function decodeQrFromFile(file) {
         [[0, 0, 1, 1], 1200, 0],             // 1200 리사이즈
         [[0, 0.45, 1, 1], 1600, 0],          // 하단 절반 크롭
         [[0.15, 0.2, 0.85, 0.85], 1600, 0],  // 중앙 크롭
-        [[0, 0, 1, 1], 1600, 90],            // 옆으로 누워 찍힌 사진
-        [[0, 0, 1, 1], 1600, 270]
+        [[0, 0, 1, 1], 1600, 180]            // 거꾸로 찍힌 사진
       ];
       for (const [crop, maxDim, rot] of tries) {
         draw(crop, maxDim, rot);
         const hit = camZxingDecodeCanvas(canvas);
         if (hit) return hit;
+      }
+      // 옆으로 누워 찍힌 사진(90°/270°) — 똑바로 세운 캔버스에서 '가운데 영역'을 먼저 읽는다.
+      // (같은 사진에 옆 보빈 라벨이 함께 찍혀 있으면 가장자리 라벨보다 화면 가운데 주 라벨을 우선)
+      const cropCanvas = document.createElement("canvas");
+      const cropCtx = cropCanvas.getContext("2d", { willReadFrequently: true });
+      const drawUpright = (maxDim, rot) => {
+        const scale = Math.min(1, maxDim / Math.max(w0, h0));
+        const w = Math.max(1, Math.round(w0 * scale)), h = Math.max(1, Math.round(h0 * scale));
+        const cw = (rot % 180) ? h : w, ch = (rot % 180) ? w : h;
+        canvas.width = cw; canvas.height = ch;
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cw, ch);
+        ctx.save(); ctx.translate(cw / 2, ch / 2);
+        ctx.rotate(rot * Math.PI / 180);
+        ctx.drawImage(src, -w / 2, -h / 2, w, h);
+        ctx.restore();
+      };
+      const decodeUprightCrop = (crop) => {
+        const cw = canvas.width, ch = canvas.height;
+        const sx = Math.round(crop[0] * cw), sy = Math.round(crop[1] * ch);
+        const sw = Math.max(1, Math.round((crop[2] - crop[0]) * cw)), sh = Math.max(1, Math.round((crop[3] - crop[1]) * ch));
+        cropCanvas.width = sw; cropCanvas.height = sh;
+        cropCtx.fillStyle = "#ffffff"; cropCtx.fillRect(0, 0, sw, sh);
+        cropCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+        return camZxingDecodeCanvas(cropCanvas);
+      };
+      for (const rot of [270, 90]) {
+        drawUpright(2400, rot);
+        for (const crop of [[0.15, 0.15, 0.9, 0.9], [0.1, 0.2, 0.9, 0.9], [0, 0, 1, 1]]) {
+          const hit = decodeUprightCrop(crop);
+          if (hit) return hit;
+        }
       }
     }
     // ② jsQR 폴백 — QR 전용
@@ -1782,7 +1881,7 @@ function onReaderKey(ev, kind) {
 
 /* ---------------- 이력 · CSV ---------------- */
 function buildCsv() {
-  const head = ["시각", "작업자", "호기", "판정", "기준품번", "비교품번", "기준LOT", "비교LOT", "기준수량", "비교수량", "릴범위", "릴번호", "비고"];
+  const head = ["시각", "작업자", "호기", "판정", "기준품번", "비교품번", "기준LOT", "비교LOT", "기준수량", "비교수량", "릴범위", "릴번호", "릴표시", "비고"];
   const cell = (v) => {
     const s = String(v == null ? "" : v);
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -1790,7 +1889,9 @@ function buildCsv() {
   const lines = [head.map(cell).join(",")];
   for (const h of state.history) {
     lines.push([h.time, h.worker, h.press, h.result, h.baseItem, h.cmpItem, h.baseLot, h.cmpLot,
-                h.baseQty, h.cmpQty, h.reelRange || "", h.reelRange ? (h.cmpBin || "") : "", h.note].map(cell).join(","));
+                h.baseQty, h.cmpQty, h.reelRange || "",
+                h.reelRange ? (h.cmpBin ? padReel4(reelNumber(h.cmpBin)) : "") : "",
+                h.reelRange ? reelSummary(h) : "", h.note].map(cell).join(","));
   }
   return "\uFEFF" + lines.join("\r\n") + "\r\n";
 }
@@ -1824,7 +1925,7 @@ function renderHistory() {
       '<span class="hopen">›</span></div>' +
       '<div class="sub">기준 LOT ' + esc(r.baseLot || "—") + ' · 수량 ' + (r.baseQty ? esc(fmtNum(r.baseQty)) : "—") + '</div>' +
       '<div class="sub">비교 품번 ' + esc(r.cmpItem || "—") + ' · 비교 LOT ' + esc(r.cmpLot || "—") + ' · 수량 ' + (r.cmpQty ? esc(fmtNum(r.cmpQty)) : "—") + '</div>' +
-      (r.reelRange ? '<div class="sub">릴 ' + esc(r.cmpBin || "—") + ' (기준 ' + esc(r.reelRange) + ') · ' + (r.reelPass === false ? "범위 벗어남" : "범위 안") + '</div>' : '') +
+      (r.reelRange ? '<div class="sub">' + esc(reelSummary(r)) + ' · ' + (r.reelPass === false ? "범위 벗어남" : "범위 안") + '</div>' : '') +
       '<div class="sub">' + (r.worker ? "작업자 " + esc(r.worker) + " · " : "") + (r.press ? "호기 " + esc(r.press) + " · " : "") +
       '<span class="note">' + esc(r.note || (ok ? "일치" : "")) + '</span></div>' +
       '</div>';
@@ -2133,6 +2234,8 @@ window.LC = { state: () => state, buildCsv: buildCsv, parseScan: parseScan, toRe
               idbGet: idbGet, idbClear: idbClear, PHOTO_DB_NAME: PHOTO_DB_NAME, PHOTO_STORE: PHOTO_STORE,
               pressFromLot: pressFromLot, comboFileName: comboFileName, drawComboCanvas: drawComboCanvas, COMBO_W: COMBO_W,
               reelRangeInfo: reelRangeInfo, reelNumber: reelNumber, comboShareText: comboShareText, shareCombo: shareCombo,
+              autoReelRangeInfo: autoReelRangeInfo, effectiveReelRange: effectiveReelRange,
+              reelSummary: reelSummary, padReel4: padReel4,
               resultCombo: () => resultCombo, histCombo: () => histCombo };
 </script>
 </body>

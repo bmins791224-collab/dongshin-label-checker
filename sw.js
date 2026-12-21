@@ -1,6 +1,6 @@
 /* 동신 라벨 혼입방지 스캐너 — 오프라인 서비스워커
    한 번 열면 아래 파일을 모두 캐시해서 와이파이가 끊겨도 100% 오프라인으로 실행됩니다. */
-const CACHE_NAME = "dongshin-label-checker-v4"; /* v4: 2026-12-21 v3 UI (릴 번호 범위 체크·카톡 공유 수정) */
+const CACHE_NAME = "dongshin-label-checker-v5"; /* v5: 2026-12-21 v4 UI (박스·보빈 수량·BOX번호로 릴 범위 자동 판정) */
 const ASSETS = [
   "./",
   "./index.html",
@@ -22,7 +22,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    // 이전 캐시(v3 이하) 모두 삭제 후 즉시 이 페이지를 제어
+    // 이전 캐시(v4 이하) 모두 삭제 후 즉시 이 페이지를 제어
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
