@@ -2,7 +2,7 @@
    라벨검사 루트 SW(scope: ../)와 캐시 이름·범위를 분리한다.
    한 번 열면 아래 파일을 모두 캐시해서 현장에서 와이파이가 없어도 실행된다.
    사진과 작성 이력은 서버로 보내지 않고 사용자 폰(IndexedDB)에만 저장된다. */
-const CACHE_NAME = "dongshin-repair-v4"; /* v4: 수리 일정 오전·오후·종일·협의 원탭 칩 */
+const CACHE_NAME = "dongshin-repair-v5"; /* v5: 설비 종류 6종(프레스·권취기·트레버스·턴테이블·복합형트레버스·기타) 원탭 칩 */
 const ASSETS = [
   "./",
   "./index.html",

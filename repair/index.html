@@ -86,6 +86,10 @@ input,textarea{font-family:inherit;}
 /* 작성자 원탭 선택 칩 (백민수 과장 / 송원일 부장 / 이광욱 대리) */
 .authorchips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
 .authorchips .chip{height:42px;padding:0 2px;display:flex;align-items:center;justify-content:center;border-radius:11px;font-size:13.5px;letter-spacing:-.2px;}
+/* 설비 종류 원탭 선택 칩 (프레스 / 권취기 / 트레버스 / 턴테이블 / 복합형트레버스 / 기타) — 3×2 그리드 */
+.eqchips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+.eqchips .chip{height:42px;padding:0 2px;display:flex;align-items:center;justify-content:center;border-radius:11px;font-size:14px;letter-spacing:-.3px;}
+.eqchips .chip.on{background:linear-gradient(135deg,#0f766e,#14b8a6);border-color:#5eead4;color:#fff;}
 .vendorbox{background:#0d1729;border:1.5px dashed #f97316;border-radius:14px;padding:11px 10px;display:flex;flex-direction:column;gap:10px;}
 .vendorbox .vnote{font-size:11.5px;font-weight:700;color:#fdba74;line-height:1.4;}
 .qhint{font-size:11.5px;font-weight:700;color:#9fb6d9;line-height:1.4;}
@@ -211,7 +215,7 @@ input,textarea{font-family:inherit;}
     <div class="brand">
       <span class="logo">🛠️</span>
       <span>수리보고서</span>
-      <span class="ver">v4</span>
+      <span class="ver">v5</span>
     </div>
     <div class="topbtns">
       <button type="button" id="installBtn" class="tbtn hidden">📲 설치</button>
@@ -246,8 +250,16 @@ input,textarea{font-family:inherit;}
       </div>
 
       <div class="field">
-        <span>설비명 <small>1~26호기 버튼 또는 직접 입력 (예: 프레스 5호기, 전동 스태커)</small></span>
+        <span>설비명 <small>종류 선택 + 호기 버튼으로 자동 입력 · 직접 입력 가능</small></span>
         <input type="text" id="fEquip" placeholder="설비명을 입력하세요" autocomplete="off">
+        <div class="chips eqchips" id="equipTypeChips">
+          <button type="button" class="chip on" data-v="프레스">프레스</button>
+          <button type="button" class="chip" data-v="권취기">권취기</button>
+          <button type="button" class="chip" data-v="트레버스">트레버스</button>
+          <button type="button" class="chip" data-v="턴테이블">턴테이블</button>
+          <button type="button" class="chip" data-v="복합형트레버스">복합형트레버스</button>
+          <button type="button" class="chip" data-v="기타">기타</button>
+        </div>
         <div class="chips ho" id="hoChips"></div>
       </div>
 
@@ -511,7 +523,7 @@ function blankState(){
   return {
     id: null, createdAt: null,
     date: todayStr(), author: lsGet(LS_AUTHOR) || "",
-    equip: "", cause: "", action: "", parts: "",
+    equip: "", equipType: "프레스", cause: "", action: "", parts: "",
     repairType: "direct", vendor: "", schedDate: "", schedMemo: "", quote: "",
     testResult: "", testMemo: "", memo: "",
     before: [], after: []
@@ -566,6 +578,40 @@ function clearDraft(){
   idbDel("drafts", "current").catch(function(){});
 }
 
+/* 설비 종류 · 호기 자동 조합
+   프레스 → "프레스 5호기" / 그 외 종류 → "5호기 권취기" 처럼 자연스럽게 조합한다. */
+var EQUIP_TYPES = ["프레스", "권취기", "트레버스", "턴테이블", "복합형트레버스", "기타"];
+function composeEquip(type, ho){
+  var t = EQUIP_TYPES.indexOf(type) >= 0 ? type : "프레스";
+  if (!ho) return t === "기타" ? "" : t;
+  if (t === "프레스") return "프레스 " + ho + "호기";
+  if (t === "기타") return ho + "호기";
+  return ho + "호기 " + t;
+}
+function hoFromEquip(equip){
+  var m = String(equip || "").match(/(\d{1,2})\s*호기/);
+  if (!m) return null;
+  var n = parseInt(m[1], 10);
+  return (n >= 1 && n <= 26) ? n : null;
+}
+function parseEquip(equip){
+  var t = String(equip || "").trim();
+  if (!t) return null;
+  var m;
+  if ((m = t.match(/^프레스\s*(\d{1,2})\s*호기$/))){
+    var n1 = parseInt(m[1], 10);
+    return { type: "프레스", ho: (n1 >= 1 && n1 <= 26) ? n1 : null };
+  }
+  if ((m = t.match(/^(\d{1,2})\s*호기\s*(복합형트레버스|트레버스|턴테이블|권취기)$/))){
+    var n2 = parseInt(m[1], 10);
+    return { type: m[2], ho: (n2 >= 1 && n2 <= 26) ? n2 : null };
+  }
+  if (t === "프레스" || t === "권취기" || t === "트레버스" || t === "턴테이블" || t === "복합형트레버스"){
+    return { type: t, ho: null };
+  }
+  return null;
+}
+
 function buildHoChips(){
   var box = $("#hoChips");
   box.innerHTML = "";
@@ -577,18 +623,33 @@ function buildHoChips(){
       b.dataset.ho = String(n);
       b.textContent = n + "호기";
       b.addEventListener("click", function(){
-        state.equip = "프레스 " + n + "호기";
+        var type = state.equipType || "프레스";
+        state.equip = composeEquip(type, n);
         $("#fEquip").value = state.equip;
         syncHoChips();
+        syncEquipTypeChips();
         scheduleDraft();
+        if (type === "기타"){ try { $("#fEquip").focus(); } catch(e){} }
       });
       box.appendChild(b);
     })(i);
   }
 }
 function syncHoChips(){
+  var ho = hoFromEquip(state.equip);
   $$("#hoChips .chip").forEach(function(b){
-    b.classList.toggle("on", (state.equip || "").trim() === ("프레스 " + b.dataset.ho + "호기"));
+    b.classList.toggle("on", ho != null && String(ho) === b.dataset.ho);
+  });
+}
+function syncEquipTypeChips(){
+  var raw = (state.equip || "").trim();
+  var p = parseEquip(raw);
+  var active = "";
+  if (!raw) active = state.equipType || "프레스";
+  else if (p) active = p.type;
+  else if (state.equipType === "기타") active = "기타";
+  $$("#equipTypeChips .chip").forEach(function(b){
+    b.classList.toggle("on", b.dataset.v === active);
   });
 }
 function syncTestChips(){
@@ -645,6 +706,10 @@ function fillForm(){
   $("#fAuthor").value = state.author || "";
   syncAuthorChips();
   $("#fEquip").value = state.equip || "";
+  var eqRaw = (state.equip || "").trim();
+  var eqParsed = parseEquip(eqRaw);
+  if (eqRaw) state.equipType = eqParsed ? eqParsed.type : "";
+  else if (!state.equipType) state.equipType = "프레스";
   $("#fVendor").value = state.vendor || "";
   $("#fSchedDate").value = state.schedDate || "";
   $("#fSchedMemo").value = state.schedMemo || "";
@@ -656,6 +721,7 @@ function fillForm(){
   $("#fTestMemo").value = state.testMemo || "";
   $("#fMemo").value = state.memo || "";
   syncHoChips();
+  syncEquipTypeChips();
   syncTestChips();
   syncRepairType();
   syncSchedChips();
@@ -1640,7 +1706,14 @@ function bindEvents(){
     var onField = function(){
       state[key] = el.value;
       if (key === "author") { lsSet(LS_AUTHOR, el.value.trim()); syncAuthorChips(); }
-      if (key === "equip") syncHoChips();
+      if (key === "equip") {
+        var ep = parseEquip(state.equip);
+        if (ep) state.equipType = ep.type;
+        else if (!(state.equip || "").trim()) state.equipType = state.equipType || "프레스";
+        else if (state.equipType !== "기타") state.equipType = "";
+        syncHoChips();
+        syncEquipTypeChips();
+      }
       if (key === "schedMemo") syncSchedChips();
       scheduleDraft();
     };
@@ -1655,6 +1728,33 @@ function bindEvents(){
       $("#fAuthor").value = state.author;
       lsSet(LS_AUTHOR, state.author);
       syncAuthorChips();
+      scheduleDraft();
+    });
+  });
+
+  // 설비 종류 원탭 칩 (프레스 / 권취기 / 트레버스 / 턴테이블 / 복합형트레버스 / 기타)
+  // 호기 번호가 있으면 바로 조합(프레스 5호기 / 5호기 권취기 …), 없으면 종류만 반영한다.
+  $$("#equipTypeChips .chip").forEach(function(b){
+    b.addEventListener("click", function(){
+      var v = b.dataset.v;
+      var inp = $("#fEquip");
+      var cur = (state.equip || "").trim();
+      var parsed = parseEquip(cur);
+      if (v === "기타"){
+        state.equipType = "기타";
+        if (parsed){ state.equip = ""; inp.value = ""; }
+        syncHoChips();
+        syncEquipTypeChips();
+        scheduleDraft();
+        try { inp.focus(); } catch(e){}
+        return;
+      }
+      var ho = hoFromEquip(cur);
+      state.equipType = v;
+      state.equip = composeEquip(v, ho);
+      inp.value = state.equip;
+      syncHoChips();
+      syncEquipTypeChips();
       scheduleDraft();
     });
   });
